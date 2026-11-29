@@ -20,7 +20,7 @@
 | `laundries` | owner_id, name_ar/en, slug, logo, phone, email, lat, lng, address, working_hours (json), is_open, status (pending/approved/suspended), rating_avg |
 | `service_areas` | laundry_id, city, district, delivery_fee, is_active |
 | `categories` | name_ar/en, icon, sort_order |
-| `services` | laundry_id, category_id, name_ar/en, type (wash/iron/dry_clean/furniture/special), unit (piece/kg/order), base_price, min_order_amount, is_active |
+| `services` | laundry_id, category_id, name_ar/en, type (wash/iron/dry_clean/furniture/special), unit (kg/piece/order), base_price, min_order_amount, is_active |
 | `service_extras` | service_id, name (تعطير، كي ياقة...), price, is_active |
 | `offers` | laundry_id, name, discount_type (percent/fixed), value, code?, starts_at, ends_at, usage_limit |
 | `laundry_staff` | laundry_id, user_id, role (owner/manager/staff), permissions json |
@@ -62,7 +62,9 @@
 |---|---|
 | `ratings` | order_id, rater_type, rater_id, laundry_id, driver_id, score, comment |
 | `complaints` | user_id, order_id, category, description, status, resolution |
-| `loyalty_points` / `point_transactions` | user_id, points, reason, order_id?, expires_at |
+| `referral_codes` | user_id, code (unique), points_per_use, uses_count, is_active |
+| `referrals` | referrer_id, referred_user_id, code_id, order_id?, status (pending/qualified/rewarded), rewarded_at |
+| `point_transactions` | user_id, order_id?, points (+earn/-redeem), reason (referral_use/order_discount/expiry), balance_after, expires_at? |
 | `coupons` | code, discount, points_cost, expires_at, usage |
 
 ## Platform Settings (Admin)
@@ -94,3 +96,9 @@ enum OrderStatus: string {
 ```
 
 > كل transition لازم يتسجل في `order_status_history` معActor + notification للأطراف المعنية.
+
+### قواعد الحالة المهمة
+
+- **إلغاء العميل**: مسموح فقط قبل `picked_up` (يعني قبل ما السائق يستلم الملابس فعلياً). بعد `picked_up` → لا يمكن الإلغاء عادي → شكوى/استرجاع.
+- **الدفع**: أونلاين عبر بوابة الدفع عند إنشاء الطلب — لو الدفع فشل الطلب لا يتنشأ.
+- **التسعير**: بالكيلو (kg) — `order_items.weight_kg` مهم، والسعر النهائي بتتعدل بعد وزن المغسلة.

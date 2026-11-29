@@ -41,10 +41,13 @@ GET    /payment-methods
 POST   /payment-methods                   # tokenized عبر بوابة الدفع
 DELETE /payment-methods/{id}
 
-# المكافآت
+# المكافآت والإحالات
 GET    /loyalty/points                    # الرصيد + النشاط
 POST   /loyalty/redeem                    { points, coupon_code? }
 GET    /coupons
+GET    /referrals/me                      # كود الإحالة بتاعي + استخداماته + نقاطي
+POST   /referrals/apply                   { code }   # عميل جديد يستخدم كود خصم
+POST   /orders/{id}/apply-points          { points } # خصم نقاط على طلب (100 نقطة = 1 ر.س)
 
 # الإشعارات والدعم
 GET    /notifications
@@ -127,7 +130,9 @@ POST   /webhooks/payments/{gateway}       # payment status
 POST   /webhooks/sms/{provider}           # delivery receipts
 ```
 
-## Realtime Events (Reverb channels)
+## Realtime Events (قنوات البث — Pusher/Ably أو polling)
+
+> ملاحظة: Hostinger shared hosting مفيهوش WebSocket server → هنعتمد على Pusher/Ably SaaS أو polling. الأسماء دي هتفضل صالحة كـ event channels.
 
 ```
 private-order.{id}     # تحديثات حالة الطلب للعميل/المغسلة/المندوب

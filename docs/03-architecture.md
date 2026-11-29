@@ -15,11 +15,12 @@
 
 ## قرارات مقترحة
 
-- **Auth**: Laravel Sanctum — Bearer tokens للموبايل، cookie sessions للوحة الويب
+- **Auth**: Laravel Sanctum — Bearer tokens للموبايل، cookie sessions للوحة الويب — **OTP على الإيميل** (مش SMS)
 - **صلاحيات**: Spatie Laravel Permission أو جدول `roles` + middleware — الأدوار: `customer`, `driver`, `laundry_owner`, `laundry_staff`, `admin`, `admin_staff`
 - **اللغة**: عربي (RTL) + إنجليزي — `Accept-Language` header + Laravel localization
-- **Realtime**: Laravel Reverb (WebSockets) لتحديث حالة الطلب لحظياً + FCM للـ push notifications
-- **Queues**: Redis queue للـ notifications، توليد الفواتير، توزيع الطلبات التلقائي
+- **قاعدة البيانات**: MySQL (Hostinger shared)
+- **Realtime**: ❌ Reverb مش ممكن على shared hosting —Alternatives: Pusher/Ably SaaS أو polling كل 10-30s
+- **Queues**: Redis queue للـ notifications، توليد الفواتير، توزيع الطلبات التلقائي — على shared: cron `queue:work --stop-when-empty` كل دقيقة
 - **Maps**: Google Maps / Mapbox للخرائط + مسافات — geocoding عند حفظ العناوين
 - **Payments**: بوابة سعودية ( Moyasar / Tap / HyperPay ) + الدفع عند الاستلام — **قرار مفتوح**
 - **OTP**: مزوّد SMS (Twilio / Unifonic / Msegat) — **قرار مفتوح**
