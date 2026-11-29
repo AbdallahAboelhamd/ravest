@@ -15,7 +15,8 @@
 
 ## قرارات مقترحة
 
-- **Auth**: Laravel Sanctum — Bearer tokens للموبايل، cookie sessions للوحة الويب — **OTP على الإيميل** (مش SMS)
+- **Auth**: Laravel Sanctum — Bearer tokens للموبايل، cookie sessions للوحة الويب — **OTP على الإيميل عبر Brevo** (SMTP/API)
+- **Mail**: Brevo (Sendinblue) — transactional emails + OTP codes
 - **صلاحيات**: Spatie Laravel Permission أو جدول `roles` + middleware — الأدوار: `customer`, `driver`, `laundry_owner`, `laundry_staff`, `admin`, `admin_staff`
 - **اللغة**: عربي (RTL) + إنجليزي — `Accept-Language` header + Laravel localization
 - **قاعدة البيانات**: MySQL (Hostinger shared)
