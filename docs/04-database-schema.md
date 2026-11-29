@@ -43,7 +43,7 @@
 |---|---|
 | `drivers` | user_id, vehicle_type, plate_number, license_expiry, availability (online/offline/busy), status |
 | `driver_documents` | driver_id, type (national_id/license/vehicle), file_url, status, reviewed_by |
-| `driver_assignments` | order_id, driver_id, leg (pickup/delivery), assigned_by (auto/manual), status |
+| `driver_assignments` | order_id, driver_id, leg (pickup/delivery), assigned_by (auto/manual), status, weight_kg, distance_km, rate_per_kg, rate_per_km, earned_amount |
 | `driver_locations` | driver_id, lat, lng, recorded_at — للتوزيع القريب (أو Redis geo) |
 
 ## Billing & Commissions
@@ -101,4 +101,4 @@ enum OrderStatus: string {
 
 - **إلغاء العميل**: مسموح فقط قبل `picked_up` (يعني قبل ما السائق يستلم الملابس فعلياً). بعد `picked_up` → لا يمكن الإلغاء عادي → شكوى/استرجاع.
 - **الدفع**: أونلاين عبر بوابة الدفع عند إنشاء الطلب — لو الدفع فشل الطلب لا يتنشأ.
-- **التسعير**: بالكيلو (kg) — `order_items.weight_kg` مهم، والسعر النهائي بتتعدل بعد وزن المغسلة.
+- **التسعير**: نموذج متعدد — **السائق**: أجر بالكيلو + المسافة لكل رحلة، **المغسلة**: سعر بالقطعة. `order_items` محتاج `weight_kg` + `distance_km` + `piece_count` عشان نحسب مستحقات كل طرف.
