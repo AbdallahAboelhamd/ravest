@@ -12,7 +12,17 @@
 | [04-database-schema.md](04-database-schema.md) | تصميم جداول قاعدة البيانات المقترحة |
 | [05-api-endpoints.md](05-api-endpoints.md) | مسودة REST API endpoints مقسمة حسب نوع المستخدم |
 | [06-roadmap.md](06-roadmap.md) | مراحل التنفيذ والمدة المقترحة |
-| [07-open-questions.md](07-open-questions.md) | قرارات مفتوحة محتاجة تحسم قبل التطوير |
+| [07-open-questions.md](07-open-questions.md) | قرارات مفتوحة وقرارات متخذة |
+
+## ملفات حية (تتحدث مع كل تطوير)
+
+| الملف | الوصف |
+|---|---|
+| [codebase.md](codebase.md) | نظرة على الكود + التقنيات + الـ modules |
+| [structure.md](structure.md) | هيكل الملفات الحالي والمستهدف |
+| [apis.md](apis.md) | الـ endpoints المنفذة فعلياً |
+| [security.md](security.md) | الأمان والصلاحيات والقواعد |
+| [features.md](features.md) | tracker لكل feature — ⬜🔄✅⏸️❌ |
 
 ## مجلدات مساعدة
 
