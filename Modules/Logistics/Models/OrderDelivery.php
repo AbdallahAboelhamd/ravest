@@ -2,7 +2,6 @@
 
 namespace Modules\Logistics\Models;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,7 +15,7 @@ class OrderDelivery extends Model
 
     protected $fillable = [
         'order_id', 'driver_assignment_id', 'delivered_at', 'verified_at', 'signature_url', 'code_attempts',
-        'code_locked_until', 'photos', 'cash_handed_to_laundry_at', 'cash_handed_to_laundry_by',
+        'code_locked_until', 'photos',
     ];
 
     protected function casts(): array
@@ -27,7 +26,6 @@ class OrderDelivery extends Model
             'code_attempts' => 'integer',
             'code_locked_until' => 'datetime',
             'photos' => 'array',
-            'cash_handed_to_laundry_at' => 'datetime',
         ];
     }
 
@@ -44,10 +42,5 @@ class OrderDelivery extends Model
     public function assignment(): BelongsTo
     {
         return $this->belongsTo(DriverAssignment::class, 'driver_assignment_id');
-    }
-
-    public function cashHandoverActor(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'cash_handed_to_laundry_by');
     }
 }

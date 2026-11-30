@@ -17,7 +17,8 @@ class OrderPickup extends Model
     protected $fillable = [
         'order_id', 'driver_assignment_id', 'received_at', 'pieces_count', 'weight_kg', 'handed_to_laundry_at',
         'laundry_received_at', 'laundry_received_by', 'cash_collected_amount', 'cash_collected_at',
-        'cash_collected_by', 'code_attempts', 'code_locked_until', 'photos', 'condition_notes',
+        'cash_collected_by', 'cash_handed_to_laundry_at', 'cash_handed_to_laundry_by',
+        'code_attempts', 'code_locked_until', 'photos', 'condition_notes',
     ];
 
     protected function casts(): array
@@ -30,6 +31,7 @@ class OrderPickup extends Model
             'laundry_received_at' => 'datetime',
             'cash_collected_amount' => 'decimal:2',
             'cash_collected_at' => 'datetime',
+            'cash_handed_to_laundry_at' => 'datetime',
             'code_attempts' => 'integer',
             'code_locked_until' => 'datetime',
             'photos' => 'array',
@@ -59,5 +61,10 @@ class OrderPickup extends Model
     public function cashCollector(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cash_collected_by');
+    }
+
+    public function cashHandoverActor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cash_handed_to_laundry_by');
     }
 }

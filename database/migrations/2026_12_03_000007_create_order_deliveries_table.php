@@ -18,8 +18,6 @@ return new class extends Migration
             $table->unsignedTinyInteger('code_attempts')->default(0);
             $table->timestamp('code_locked_until')->nullable();
             $table->json('photos')->nullable();
-            $table->timestamp('cash_handed_to_laundry_at')->nullable();
-            $table->foreignId('cash_handed_to_laundry_by')->nullable()->constrained('users');
             $table->timestamps();
         });
     }
