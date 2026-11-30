@@ -6,12 +6,12 @@
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `users` | name, phone (unique), email?, password, locale, status (active/pending/suspended), type (customer/driver/laundry/admin) — أو نستخدم roles منفصلة |
-| `user_profiles` | user_id, avatar, gender, national_id?, locale |
-| `otp_codes` / `verification_codes` | phone/email, code, expires_at, attempts, consumed_at |
-| `devices` | user_id, fcm_token, platform (ios/android), device_id |
-| `addresses` | user_id, label (home/work/other), line1, line2, city, district, lat, lng, is_default, service_zone_id (nullable, يحسب عند الحفظ: أقرب zone داخل radius), softDeletes |
-| `payment_methods` | user_id, type (card/apple_pay/mada), gateway_token, last4, brand, expiry — **ممنوع نخزن PAN** |
+| `users` | id, name, email (unique), email_verified_at, phone (nullable unique), password, avatar, locale, status (active|pending|suspended), notification_preferences (json), timestamps, softDeletes — Spatie roles هي المصدر الوحيد للحقيقة، مش `type` |
+| `roles` / `permissions` / `model_has_roles` | Spatie Permission — الأدوار: customer, driver, laundry_owner, laundry_staff, admin, admin_staff |
+| `otp_codes` | id, email, purpose (register|reset_password|verify_email|login), code_hash, expires_at, attempts, consumed_at, ip, created_at, INDEX(email, purpose) — الكود يُخزن hashed |
+| `devices` | id, user_id, fcm_token (unique), platform (ios|android|web), device_id, last_used_at — upsert على login، delete على logout |
+| `addresses` | id, user_id, label (home|work|other), line1, line2, city, district, lat, lng, is_default, service_zone_id (nullable, يحسب عند الحفظ: أقرب zone داخل radius), softDeletes |
+| `user_profiles` | ❌ ملغي — الحقول الفعلية قليلة (name, avatar, locale) موجودة في `users` مباشرة. الحقول الخاصة بالسائق في `drivers` و`driver_documents`. |
 
 ## Catalog
 
@@ -19,7 +19,7 @@
 |---|---|
 | `laundries` | owner_id, name_ar/en, slug (unique), logo, phone, email, address_line, lat, lng, working_hours (json), is_open, status (pending/approved/rejected/suspended), rating_avg, rating_count, softDeletes |
 | `laundry_staff` | laundry_id, user_id, role (manager|staff), permissions (json, null=full), UNIQUE(laundry_id, user_id) |
-| `service_zones` | city, district, center_lat, center_lng, radius_km, pickup_fee, delivery_fee, is_active |
+| `service_zones` | city, district, center_lat, center_lng, radius_km, pickup_fee, delivery_fee, polygon (json nullable, GeoJSON لاحقاً), is_active |
 | `laundry_zones` | laundry_id, service_zone_id, extra_fee, UNIQUE(laundry_id, service_zone_id) |
 | `categories` | name_ar/en, icon, sort_order, is_active |
 | `services` | laundry_id, category_id, name_ar/en, unit (piece|kg|order), min_order_amount, sort_order, is_active, softDeletes |
@@ -128,9 +128,18 @@
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `settings` | key-value JSON (عمولة المنصة، رسوم توصيل افتراضية، مناطق خدمة، أوقات توصيل) |
-| `service_zones` | city, district, polygon/center+radius, delivery_fee |
-| `audit_logs` | actor, action, subject, old/new json, ip |
+| `settings` | key (unique), value (json), type (string|number|boolean|json), group (general|commission|driver|laundry|payment|rating|support), description (nullable), unit (nullable), is_public, updated_by (nullable), timestamps — cast حسب type، SettingsRegistry بحدود min/max لكل مفتاح، cache بإبطال عند التعديل |
+| `audit_logs` | actor_user_id (nullable), actor_role (customer|driver|laundry_staff|admin|admin_staff|system), action (string), subject_type (morph map), subject_id (nullable), old_value (json nullable), new_value (json nullable), request_id (nullable), ip (nullable), user_agent (nullable), created_at — append-only، ممنوع update/delete/softDeletes (no updated_at)، يسجّل الفرق فقط، قائمة hidden للحقول الحساسة، retention 12 شهر، login الناجح مسجل في log عادي مش audit |
+| `notifications` | user_id, type, title_ar, title_en, body_ar, body_en, data (json), read_at (nullable), created_at, INDEX(user_id, read_at, created_at) |
+| `policy_acceptances` | user_id, policy_id (أو slug + version), accepted_at, ip, UNIQUE(user_id, policy_id) |
+| `daily_stats` | date, scope (platform|laundry|zone), scope_id (nullable), orders_count, completed_count, cancelled_count, gmv, platform_commission, driver_earnings, laundry_earnings, UNIQUE(date, scope, scope_id) — تتعبّى بـ scheduled command ليلاً |
+
+> `service_zones` موجودة في الخطوة 2 (Catalog) — الإدارة بتعمل CRUD على نفس الجدول من `/admin/zones`. `polygon` nullable يُضاف لاحقاً لو احتجنا حدود جغرافية دقيقة.
+> `audit_logs` جدول مستقل بعلاقة polymorphic على `subject` — `actor_user_id + actor_role` بدل `actor_type/actor_id`.
+> `notifications` للإشعارات المخزنة في التطبيقات (FCM push وحده مش بيخزن حاجة).
+> `policy_acceptances` لموافقة المستخدم على السياسات (الشروط والخصوصية) — `policies` من الخطوة 6 لازم فيها `version` و`published_at`.
+> `daily_stats` جدول تجميع يومي لتقارير الإدارة — يقلل الحمل على جداول الطلبات الحية على shared hosting.
+> `settings` keys المطلوبة في `SettingsRegistry`: commission.default, driver.rate_per_kg, driver.rate_per_km, driver.cancel_compensation, payout.min_amount, payout.hold_hours, points.per_sar (100), referral.points_per_use, offer.expiry_minutes, driver_offer.expiry_minutes, laundry.accept_timeout_minutes, payment.pending_expiry_minutes, price_adjustment.auto_approve_threshold_percent, vat.inclusive, vat.rate, otp.length, otp.expiry_minutes, otp.max_attempts, app.min_version_ios, app.min_version_android, app.maintenance_mode, support.hours.
 
 ## Order Status Enum (12 حالة — من Figma/PDF)
 

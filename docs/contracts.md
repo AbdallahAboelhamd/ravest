@@ -115,6 +115,7 @@
 | من يتحمل الاسترداد | المنصة لو خطأ منها، السائق/المغسلة لو خطأ منهم | ✅ |
 | الأسعار شاملة الضريبة | نعم | ✅ |
 | المنصة مسجّلة في الضريبة | نعم | ✅ |
+| **صلاحيات admin_staff** | منقسمة في seeder | `orders.view`, `orders.reassign`, `payouts.mark_paid`, `commissions.edit`, `settings.edit`, `users.manage`, `reports.view` |
 
 ## التوقيعات
 
