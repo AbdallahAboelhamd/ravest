@@ -648,7 +648,7 @@ erDiagram
     ratings {
         bigint id PK
         bigint order_id FK
-        string rater_type "customer|laundry|driver"
+        string rater_type "customer"
         bigint rater_id FK
         string target_type "laundry|driver"
         bigint target_id FK

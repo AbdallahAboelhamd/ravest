@@ -7,6 +7,8 @@
 | النوع | MySQL Type | Laravel Cast | أمثلة |
 |---|---|---|---|
 | المبالغ المالية | `decimal(10,2)` | `decimal` | الأسعار، العمولات، الأرباح، الدفعات |
+| الوزن | `decimal(8,3)` | `decimal` | weight_kg في order_items/driver_assignments |
+| المسافة | `decimal(8,2)` | `decimal` | distance_km في driver_assignments |
 | الإحداثيات (lat/lng) | `decimal(10,7)` | `decimal` | العناوين، المناطق، تتبع السائقين |
 | العملة | `varchar(3)` | `string` | SAR فقط حالياً |
 | التواريخ والأوقات | `timestamp` | `datetime` | دائماً مع timezone |
@@ -15,12 +17,13 @@
 | البيانات المهيكلة | `json` | `json` | working_hours, metadata, notification_preferences |
 | booleans | `tinyint(1)` | `boolean` | is_active, is_open, is_default |
 
+> ممنوع استخدام `float` للمبالغ في PHP — استخدم `bcmath` أو مكتبة money. قاعدة التقريب: half-up على مستوى البند، وبعدين الجمع.
+
 ## الوقت (Timezone)
 
 - **التخزين**: UTC في قاعدة البيانات (مثبت في `config/app.php: timezone = UTC`)
-- **العرض**: `Asia/Riyadh` في API responses (via Carbon casting)
-- **القاعدة**: كل الأوقات تُخزن UTC، كل الأوقات تُعرض بالتوقيت السعودي
-- **الهجرة**: أي `created_at` أو `updated_at` تُقرأ بالتوقيت المحلي
+- **العرض**: الـ API يرجّع timestamps بصيغة ISO 8601 بإزاحة `+03:00` عشان Flutter يقراها صح
+- **القاعدة**: كل الأوقات تُخزن UTC، كل الأوقات تُعرض بإزاحة التوقيت السعودي
 
 ## سلوك الحذف (Deletion Behavior)
 
@@ -29,13 +32,19 @@
 | مالي (orders, payments, settlements, wallet_transactions) | ❌ لا delete (no soft delete) | سجلات مالية لا تُحذف |
 | تاريخي (audit_logs, order_status_history) | ❌ لا delete (append-only) | سجلات تاريخية للـ compliance |
 | الكتالوج (laundries, services, garment_types, laundry_extras) | ✅ soft delete | order_items تشير لهم — snapshot في الطلب |
-| المستخدمين (users, drivers) | ✅ soft delete | بيانات حساسة — محتاج audit trail |
+| المستخدمين (users, drivers) | ✅ soft delete + anonymize email | بيانات حساسة — PDPL يتطلب anonymization عند الحذف |
 | العناوين (addresses) | ✅ soft delete | قد يُستخدم في طلبات قديمة |
 | تابع (order_extras, order_items) | ✅ cascade on delete | بيانات تابعة — لا تُستخدم منفصلة |
+| policies | ❌ لا soft delete | الإصدارات الجديدة تُنشأ، القديمة تبقى للمراجعة |
 
 **FK Constraints:**
 - افتراضي: `restrictOnDelete` على كل FK مالي أو تاريخي
-- `cascadeOnDelete` فقط لبيانات تابعة (order_extras, order_items, order_status_history, driver_locations)
+- `cascadeOnDelete` فقط لبيانات تابعة (order_extras, order_items)
+- `order_status_history`: `restrictOnDelete` (append-only، مش cascade)
+
+**Anonymization:**
+- عند حذف `users`: تحويل `email` لـ `deleted_{id}@...` anonymized
+- عند حذف `phone`: نفس المنطق
 
 ## تسمية الـ Enums
 
@@ -64,20 +73,20 @@ OfferDiscountType::class    // percent, fixed
 LaundryExtraPricingUnit::class // per_order, per_piece
 PaymentType::class          // charge, adjustment, refund, partial_refund
 CommissionType::class       // percent, fixed
-CommissionScope::class      // platform, laundry, category
+CommissionScope::class      // global, laundry, category
 PayoutAccountType::class   // iban, bank_account
 WalletTransactionType::class // credit, debit
 WalletTransactionReason::class // settlement, payout, refund_clawback, adjustment
 PointTransactionReason::class // referral_use, order_discount, expiry, admin_adjustment
 RatingsTargetType::class    // laundry, driver
-RatingsRaterType::class    // customer, laundry, driver
-AuditActorRole::class       // customer, driver, laundry_staff, admin, admin_staff, system
+RatingsRaterType::class    // customer
+ActorRole::class            // customer, driver, laundry_staff, admin, admin_staff, system
 DailyStatsScope::class      // platform, laundry, zone
 ```
 
-## سياسة الـ Soft Delete
+## سياسة الـ Soft Delete + UNIQUE مع nullable
 
-الجداول اللي فيها `softDeletes`:
+**الجداول اللي فيها `softDeletes`:**
 - ✅ `users`
 - ✅ `laundries`
 - ✅ `services`
@@ -88,10 +97,9 @@ DailyStatsScope::class      // platform, laundry, zone
 - ✅ `driver_documents`
 - ✅ `categories`
 - ✅ `offers`
-- ✅ `policies`
 - ✅ `faqs`
 
-الجداول اللي **لا** `softDeletes`:
+**الجداول اللي **لا** `softDeletes`:**
 - ❌ `orders` (مالي)
 - ❌ `order_items` (تابع)
 - ❌ `order_extras` (تابع)
@@ -118,9 +126,28 @@ DailyStatsScope::class      // platform, laundry, zone
 - ❌ `notifications` (تاريخي)
 - ❌ `policy_acceptances` (تاريخي)
 - ❌ `daily_stats` (تجميع)
-- ❌ `settings` (append-only نسخ جديدة)
+- ❌ `settings` (key unique + audit — قابل للتعديل)
 - ❌ `audit_logs` (append-only)
 - ❌ `service_zones` (مرجع)
+- ❌ `policies` (إصدارات جديدة، لا soft delete)
+
+**الجداول المكمّلة في التصنيف (12 جدول ناقص):**
+- ✅ `service_prices` (تابع للخدمة — مع الخدمة)
+- ✅ `laundry_staff` (تابع للمغسلة)
+- ✅ `laundry_zones` (تابع — pivot)
+- ❌ `devices` (حساس — tokens)
+- ❌ `otp_codes` (حساس — codes)
+- ❌ `driver_job_offers` (تاريخي)
+- ❌ `driver_assignments` (مالي/تاريخي)
+- ❌ `commissions` (مرجع)
+- ❌ `support_tickets` (تاريخي)
+- ❌ `support_messages` (تابع)
+- ❌ `settings` (key unique + audit — قابل للتعديل)
+- ❌ `audit_logs` (append-only)
+
+**قاعدة UNIQUE مع nullable:**
+- `is_current` و`is_active`: القيمة **1 أو NULL فقط، ممنوع 0** — NULL هو اللي بيسمح بالتكرار (الصف القديم 0 والصف الجديد 1 يتعارضوا)
+- ينطبق على: `driver_assignments.is_active`, `driver_documents.is_current`, `payout_accounts.is_current`
 
 ## الفهرسة (Indexing)
 
@@ -146,17 +173,18 @@ DailyStatsScope::class      // platform, laundry, zone
    - `drivers`: `(availability, last_seen_at)`, `(status)`
    - `driver_locations`: `(driver_id, recorded_at)`
    - `notifications`: `(user_id, read_at, created_at)`
-   - `audit_logs`: `(actor_type, actor_id, created_at)`, `(subject_type, subject_id, created_at)`
+   - `audit_logs`: `(actor_user_id, actor_role, created_at)`, `(subject_type, subject_id, created_at)`
    - `wallet_transactions`: `(wallet_id, created_at)`
    - `payments`: `(order_id)`, `(user_id, status)`
-   - `payouts`: `(payee_type, payee_id, status)`
+   - `payouts`: `(wallet_id, status)` (بدل payee_type/payee_id)
    - `invoices`: `(invoice_number)`
 
 ## Morph Maps
 
-تُعرّف في `AppServiceProvider`:
+تُعرّف في `ServiceProvider` لكل module مع `Relation::enforceMorphMap`:
 
 ```php
+// في كل module's ServiceProvider
 Relation::morphMap([
     'order' => Order::class,
     'user' => User::class,
@@ -167,7 +195,7 @@ Relation::morphMap([
     'payout' => Payout::class,
     'commission' => Commission::class,
     'setting' => Setting::class,
-]);
+], enforceMorphMap);
 ```
 
 ## Hidden Fields in Audit Logs
@@ -177,34 +205,37 @@ Relation::morphMap([
 - `otp_codes.code_hash`
 - `orders.pickup_code`, `orders.delivery_code`
 - `devices.fcm_token`
-- `payout_accounts.account_number`, `payout_accounts.account_holder_name`
+- `payout_accounts.account_number`, `payout_accounts.account_holder_name`, `iban_hash`, `file_path`
 - `payments.gateway_ref` (لأسباب أمنية، الـ reference كافي)
 - أي token أو secret
+- مفاتيح البوابة، Brevo، Google Maps (ممنوع تخزينهم في `settings`، لازم في `.env` فقط)
 
 ## Cache Strategy
 
-- `settings`: كاش بـ key `settings:all` مع expiration 5 دقائق — يت invalidated عند أي تعديل
+- `settings`: كاش بـ key `settings:all` مع expiration 5 دقائق — يت invalidated عند أي تعديل (key unique + audit log، مش append-only)
 - `service_prices`: لا كاش — قراءة مباشرة من الـ DB
 - `driver_locations`: لا كاش — قراءة مباشرة مع bounding box
 - `translations`: لا كاش — Laravel localization مدمج
+- على Hostinger shared: queue و cache و locks على database (مفيش Redis)
 
 ## Validation & Authorization
 
 - كل endpoint: Form Request (validation)
 - كل sensitive action: Policy/Gate (authorization)
-- OTP endpoints: rate limit (throttle:5,2)
-- Login endpoints: rate limit (throttle:5,1)
+- OTP endpoints: rate limit على `(email + IP)` — **3 إرسال كل 15 دقيقة** بـ `RateLimiter::for` مسمّى
+- Login endpoints: rate limit على IP — **5 محاولات في الدقيقة**
 - Public APIs: rate limit (throttle:60,1)
 
 ## Naming Conventions
 
 - **Migrations**: `create_{table}_table`, `add_{column}_to_{table}_table`, `drop_{column}_from_{table}_table`
 - **Models**: Singular PascalCase (`Order`, `Laundry`, `Driver`)
-- **Controllers**: Plural PascalCase + suffix (`OrdersController`, `LaundriesController`)
+- **Controllers**: Singular PascalCase (`OrderController`, `LaundryController`) — Laravel convention
 - **API Resources**: `{Model}Resource` (`OrderResource`, `LaundryResource`)
 - **Form Requests**: `{Action}{Model}Request` (`CreateOrderRequest`, `UpdateLaundryRequest`)
 - **Jobs**: `{Action}{Model}Job` (`ProcessPaymentJob`, `SendNotificationJob`)
 - **Commands**: `{Action}:{Resource}` (`payments:process-webhook`, `stats:daily`)
+- **Branch names**: `feature/{short-name}`, `fix/{short-name}`, `refactor/{short-name}`
 
 ## Git Commit Messages
 
@@ -212,10 +243,6 @@ Relation::morphMap([
 {type}: {short description}
 
 {optional detailed explanation}
-
-Generated with [Devin](https://devin.ai)
-
-Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
 ```
 
 Types:
