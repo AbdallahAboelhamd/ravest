@@ -24,8 +24,9 @@ return new class extends Migration
             $table->timestamp('available_at')->nullable();
             $table->timestamp('created_at')->nullable();
 
-            // Append-only money ledger idempotency key.
-            $table->unique(['wallet_id', 'reference_type', 'reference_id', 'reason']);
+            // Append-only money ledger idempotency key. Explicit short name —
+            // the auto-generated name exceeds MySQL's 64-char identifier limit.
+            $table->unique(['wallet_id', 'reference_type', 'reference_id', 'reason'], 'wt_ref_unique');
             $table->index(['wallet_id', 'created_at']);
         });
     }
