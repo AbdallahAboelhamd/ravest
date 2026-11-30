@@ -1,0 +1,66 @@
+# AGENT CODEX — Catalog + Orders + Logistics + LaundryOps (Scopes A + B)
+
+> **MANDATORY FIRST STEP**: Read `AGENT_ENGINEERING_RULES.md`, then `docs/module-contracts.md`, `docs/conventions.md`, `docs/04-database-schema.md` (Catalog + Orders + Logistics sections), `docs/security.md`, `docs/features.md`.
+> Work ONLY inside `F:\work\Ravest-codex` on branch `codex`. Never commit to `main`. Coordinator (Devin) merges.
+
+## Your Scope (combined A + B — the full order lifecycle)
+
+**Tables owned**: `categories`, `garment_types`, `service_zones`, `laundries`, `laundry_staff`, `laundry_zones`, `services`, `service_prices`, `laundry_extras`, `offers`, `offer_redemptions`, `orders`, `order_items`, `order_extras`, `order_status_history`, `drivers`, `driver_documents`, `driver_job_offers`, `driver_assignments`, `driver_locations`, `order_pickups`, `order_deliveries`, `order_price_adjustments`, `laundry_order_notes`, `laundry_cycles`.
+Plus `alter addresses (+service_zone_id)` migration.
+
+**Routes owned** (`/api/v1`): `/customer/laundries`, `/customer/categories`, `/customer/orders*`, `/laundry/profile`, `/laundry/services*`, `/laundry/staff`, `/laundry/orders*`, `/driver/*` (profile, documents, jobs, pickup, deliver, location, availability), `/orders/{id}/adjustments/{adj}/approve|reject`, `/admin/laundries/*`, `/admin/zones`, `/admin/delivery-fees`, `/admin/orders*`, `/admin/drivers/*`, `/admin/orders/{id}/reassign`.
+
+**Events you emit**: `OrderPlaced`, `OrderStatusChanged`, `OrderCancelled`, `OrderCompleted`, `OrderReturned`, `LaundryApproved/Rejected/Suspended`, `DriverJobOffered`, `DriverAssigned`, `DriverAssignmentCancelled`, `DriverLegCompleted`, `PriceAdjustmentRequested`, `PriceAdjustmentDecided`, `DriverApproved/Rejected/Suspended`.
+**Events you listen to (sync)**: `PaymentConfirmed`, `PaymentFailed`, `RefundIssued` (from C — for order status/payment_status), `OrderCancelled` (yours).
+
+**Interfaces you implement**: `OrderPricingService` (`quote`, `recalculateFromActuals`), `ZoneResolver` (`resolve`), `OrderStateMachine` (`transition`, `can`, `cancel`), `DriverEarningsCalculator` (`calculate`).
+**Interfaces you consume** (Fakes until Mistral merges): `PaymentService`, `LoyaltyPointsService`, `DistanceProvider` (kernel).
+
+## Phases (in order — do NOT skip)
+
+### Phase 0 — Prerequisites
+- Coordinator builds the shared kernel on `main` first (`Money`, `Actor`, `ActorRole`, `OrderStatus`, `Settings`/`SettingsRegistry`, `Audit::record`, module loader, `app/Contracts` + Fakes, `DistanceProvider`).
+- You branch `codex` off `main` AFTER Phase 0 merges. If kernel missing: STOP and report.
+
+### Phase 1 — Migrations + Models + Factories (batches `2026_12_02_*` + `2026_12_03_*`)
+- 25 migrations per `docs/migration-order.md` (groups A + B). Order: catalog tables → orders tables → drivers → `order_pickups/deliveries` LAST (they FK `driver_assignments`).
+- `alter_addresses_add_service_zone_id` after `service_zones` exists.
+- Models + casts + factories for all 25 tables. `is_active`/`is_current` = `1` or `NULL` only with UNIQUE.
+- Seeders: `CategoriesSeeder`, `GarmentTypesSeeder`, `ServiceZonesSeeder` (Hail).
+
+### Phase 2 — Catalog APIs
+- Form Requests + Policies + Resources: laundries, services, service_prices (garment×service matrix; `service.laundry_id == laundry_id` check; `garment_type_id` nullable for `kg`; manual dup check), extras, offers, zones, staff.
+- Customer browse (geo-sort), admin laundry approval, zone/delivery-fee admin.
+
+### Phase 3 — Order State Machine + Order Creation + Payment listeners
+- `OrderStateMachine`: `lockForUpdate` on order row, transition table + actor check, `order_status_history` (`actor_user_id`+`actor_role`), timestamps, `OrderStatusChanged` after commit. Exceptions: `InvalidOrderTransition` (422), `OrderCancellationNotAllowed` (409).
+- Customer cancel ONLY in `pending_payment|created|awaiting_laundry_accept|laundry_accepted|awaiting_pickup_driver` — forbidden from `pickup_in_transit`.
+- `POST /customer/orders`: `(customer_id, idempotency_key)` unique; validations (zone coverage both addresses, laundry approved+open, min_order, offer `lockForUpdate` + `per_user_limit`); `OrderPricingService::quote`; create `pending_payment`; `OrderPlaced`; after commit `PaymentService::initiateCharge` (Fake until C).
+- `order_number` = `CL-{id}` post-insert in same transaction.
+- Cron: expire `pending_payment` after `payment.pending_expiry_minutes`.
+- Sync listeners: `PaymentConfirmed` → `created`→`awaiting_laundry_accept`; `PaymentFailed` → `cancelled` (system); `RefundIssued` → `payment_status`; `OrderCancelled` → release `offer_redemptions` + restore `offers.used_count`.
+- `recalculateFromActuals` (called by your LaundryOps): recompute totals; `orders.final_total/total` updated only on `PriceAdjustmentDecided`.
+
+### Phase 4 — Dispatch + Driver ops + Laundry ops
+- `driver_job_offers`: `UNIQUE(order_id, leg, driver_id)`, `expires_at` per setting, expired swept by scheduled command. Dispatch: nearest N available, first accept wins (atomic update).
+- `driver_assignments`: `assigned_by(auto|manual)`, `offer_id` nullable, snapshots (`fee_snapshot`, `extra_fee_snapshot`, `rate_per_kg/km` from settings), `distance_km`+`distance_source` via `DistanceProvider` computed ONCE, reused on reassign. Statuses: `assigned→en_route→arrived→completed` + `cancelled|rejected|expired` with cancel fields + `driver_compensable`.
+- `driver_locations`: only during active assignment, 30-60s throttle, `decimal(10,7)`, 7-day retention cleanup; `drivers.last_lat/lng/last_seen_at` on every ping; nearest search = bounding box + haversine.
+- Availability: `online|offline` only; `busy` computed; `online` requires approved + valid documents.
+- Pickup: `pickup_code` (encrypted on orders, `code_attempts`+lockout) → `pickup_in_transit` → `order_pickups` (weight/photos) → `handed_to_laundry_at` → laundry confirms (`laundry_received_at/by`) → `picked_up`.
+- Delivery: `out_for_delivery` → `delivered` via `delivery_code`/signature.
+- Laundry cycle: `laundry_cycles` stages don't change `orders.status` (only via state machine). Actuals → `recalculateFromActuals` → `order_price_adjustments` (auto_approve per `price_adjustment.auto_approve_threshold_percent`) → `PriceAdjustmentDecided`.
+- `DriverEarningsCalculator`: `weight_kg×rate_per_kg + distance_km×rate_per_km + fee_snapshot + extra_fee_snapshot`, round once half-up — snapshots only.
+- Reassign (admin): cancel old (`is_active=NULL`, `cancel_reason=reassigned`), reuse `distance_km`.
+
+### Phase 5 — Tests + Delivery
+- Feature tests: order creation validations, cancel rules + race, every transition pair, pricing quote, offer limits, zone resolution, offer accept race, assignment UNIQUE on reassign, code lockout, earnings from snapshots, distance fallback.
+- Unit tests: `Money` usage, pricing pure functions, `ZoneResolver`, `DriverEarningsCalculator`.
+- `vendor/bin/pint --dirty --format agent`, `php artisan test`, update `docs/features.md`, delivery report per `AGENT_ENGINEERING_RULES.md` §11.
+
+## Hard Rules
+
+- `orders.status` ONLY via `OrderStateMachine`. Table writes only your owned tables (reads via relations OK).
+- Address snapshots JSON at order time — never re-read mutable addresses for orders.
+- `estimated_total` immutable; `final_total` only via `PriceAdjustmentDecided`.
+- No `payment_method` writes (C owns payments). No `notifications` writes (C owns) — emit events.
+- Distance computed once per leg, stored, reused — no repeated Maps calls.
