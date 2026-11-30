@@ -1,6 +1,15 @@
 # AGENT CODEX — Catalog + Orders + Logistics + LaundryOps (Scopes A + B)
 
-> **MANDATORY FIRST STEP**: Read `AGENT_ENGINEERING_RULES.md`, then `docs/module-contracts.md`, `docs/conventions.md`, `docs/04-database-schema.md` (Catalog + Orders + Logistics sections), `docs/security.md`, `docs/features.md`.
+> ⚠️ **CASH MODEL v0.2 — READ `docs/module-contracts.md` §0.2 FIRST.**
+> The financial model changed: customer pays ONLY the platform fee online
+> (admin-configured, default 3 SAR) + pays the rest CASH to the driver.
+> NO online collection of order amounts. `orders.status` rules unchanged.
+> Schema deltas: `platform_fee`, `cash_amount_due`, `platform_fee_paid_at`
+> on orders; `payment_status` tracks platform fee only; cash milestones
+> on order_pickups/order_deliveries; `driver_assignments.trip_fee_*`.
+> Price adjustments after weighing are settled in CASH — no payment rows.
+
+> **MANDATORY FIRST STEP**: Read `AGENT_ENGINEERING_RULES.md`, then `docs/module-contracts.md` (ESPECIALLY §0.2 Cash Model), `docs/conventions.md`, `docs/04-database-schema.md` (Catalog + Orders + Logistics sections), `docs/security.md`, `docs/features.md`.
 > Work ONLY inside `F:\work\Ravest-codex` on branch `codex`. Never commit to `main`. Coordinator (Devin) merges.
 
 ## Your Scope (combined A + B — the full order lifecycle)

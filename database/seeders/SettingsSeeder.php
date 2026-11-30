@@ -15,7 +15,11 @@ class SettingsSeeder extends Seeder
     public function run(): void
     {
         $defaults = [
-            // commission
+            // platform fee (cash model — set by super admin)
+            'platform.fee' => ['value' => 3, 'type' => 'number', 'unit' => 'SAR', 'group' => 'payment', 'min' => 0, 'max' => 1000, 'is_public' => true],
+            // driver trip fee (cash paid by laundry to driver per leg)
+            'driver.trip_fee' => ['value' => 5, 'type' => 'number', 'unit' => 'SAR', 'group' => 'driver', 'min' => 0, 'max' => 500, 'is_public' => false],
+            // commission (suspended under cash model — kept for future % model)
             'commission.default' => ['value' => 15, 'type' => 'percent', 'unit' => 'percent', 'group' => 'commission', 'is_public' => false],
             // driver
             'driver.rate_per_kg' => ['value' => 2.0, 'type' => 'number', 'unit' => 'SAR', 'group' => 'driver', 'min' => 0, 'max' => 100, 'is_public' => false],

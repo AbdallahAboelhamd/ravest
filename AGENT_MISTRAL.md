@@ -1,6 +1,16 @@
 # AGENT MISTRAL — Billing + Engagement + Admin + Notifications (Scope C)
 
-> **MANDATORY FIRST STEP**: Read `AGENT_ENGINEERING_RULES.md`, then `docs/module-contracts.md`, `docs/conventions.md`, `docs/04-database-schema.md` (Billing + Engagement + Admin sections), `docs/security.md`, `docs/features.md`.
+> ⚠️ **CASH MODEL v0.2 — READ `docs/module-contracts.md` §0.2 FIRST.**
+> The financial model changed fundamentally: customer pays ONLY the platform
+> fee online (admin-configured via `platform.fee`, default 3 SAR) + rest is
+> CASH to the driver. `payments` = platform fee charges/refunds ONLY —
+> NO order-amount charges, NO chargeAdjustment for price diffs (cash).
+> `order_settlements` = cash-flow record (not wallet distribution).
+> `wallet_transactions` generated from platform_fee ONLY — no driver/laundry
+> order-earnings ledger entries. `driver.trip_fee` setting = per-leg cash fee.
+> Platform fee refund on cancel before driver pickup; no cancel after cash.
+
+> **MANDATORY FIRST STEP**: Read `AGENT_ENGINEERING_RULES.md`, then `docs/module-contracts.md` (ESPECIALLY §0.2 Cash Model), `docs/conventions.md`, `docs/04-database-schema.md` (Billing + Engagement + Admin sections), `docs/security.md`, `docs/features.md`.
 > Work ONLY inside `F:\work\Ravest-mistral` on branch `mistral`. Never commit to `main`. Coordinator (Devin) merges.
 
 ## Your Scope
