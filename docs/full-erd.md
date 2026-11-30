@@ -490,10 +490,7 @@ erDiagram
         string cancelled_by_role nullable
         string cancel_reason nullable
         boolean driver_compensable nullable
-        decimal fee_snapshot
-        decimal extra_fee_snapshot
-        decimal rate_per_kg
-        decimal rate_per_km
+        decimal trip_fee_snapshot nullable "cash model — flat fee per leg"
         decimal distance_km
         string distance_source "google|haversine_fallback"
         decimal weight_kg nullable
@@ -674,6 +671,7 @@ erDiagram
         string status "pending|investigating|resolved|rejected"
         text resolution nullable
         string liability "laundry|driver|platform|none"
+        json attachments "photo evidence"
         bigint refund_payment_id nullable
         timestamp resolved_at nullable
         bigint resolved_by nullable
@@ -806,7 +804,7 @@ erDiagram
         string ip nullable
         string user_agent nullable
         timestamp created_at
-        INDEX(actor_type, actor_id, created_at)
+        INDEX(actor_user_id, actor_role, created_at)
         INDEX(subject_type, subject_id, created_at)
     }
 
@@ -818,10 +816,9 @@ erDiagram
         int orders_count
         int completed_count
         int cancelled_count
-        decimal gmv
-        decimal platform_commission
-        decimal driver_earnings
-        decimal laundry_earnings
+        decimal cash_gmv "sum of cash_amount_due — physical cash volume"
+        decimal platform_fees "sum of platform_fee — the only platform revenue"
+        decimal cash_collected "driver-confirmed cash received"
         UNIQUE(date, scope, scope_id)
     }
 ```

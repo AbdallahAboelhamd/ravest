@@ -47,7 +47,7 @@
 | F-33 | قبول/رفض طلب | ⬜ | |
 | F-34 | استلام (weight/photos/OTP verify) | ⬜ | |
 | F-35 | توصيل (signature/OTP) | ⬜ | |
-| F-36 | أرباح: kg + km + رسوم توصيل | ⬜ | |
+| F-36 | أرباح: أجرة مشوار كاشية ثابتة | ⬜ | **cash model v0.2** — trip_fee لكل leg كاش من المغسلة، مفيش kg/km |
 | F-37 | تتبع المسار | ⬜ | Google Maps |
 
 ## Laundry Panel
