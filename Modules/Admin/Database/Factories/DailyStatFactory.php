@@ -20,10 +20,9 @@ class DailyStatFactory extends Factory
             'orders_count' => fake()->numberBetween(0, 500),
             'completed_count' => fake()->numberBetween(0, 400),
             'cancelled_count' => fake()->numberBetween(0, 100),
-            'gmv' => fake()->randomFloat(2, 0, 50000),
-            'platform_commission' => fake()->randomFloat(2, 0, 5000),
-            'driver_earnings' => fake()->randomFloat(2, 0, 10000),
-            'laundry_earnings' => fake()->randomFloat(2, 0, 30000),
+            'cash_gmv' => fake()->randomFloat(2, 0, 50000),
+            'platform_fees' => fake()->randomFloat(2, 0, 5000),
+            'cash_collected' => fake()->randomFloat(2, 0, 50000),
         ];
     }
 }

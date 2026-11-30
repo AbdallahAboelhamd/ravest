@@ -23,10 +23,10 @@ return new class extends Migration
             $table->unsignedInteger('orders_count')->default(0);
             $table->unsignedInteger('completed_count')->default(0);
             $table->unsignedInteger('cancelled_count')->default(0);
-            $table->decimal('gmv', 10, 2)->default(0);
-            $table->decimal('platform_commission', 10, 2)->default(0);
-            $table->decimal('driver_earnings', 10, 2)->default(0);
-            $table->decimal('laundry_earnings', 10, 2)->default(0);
+            // cash model v0.2 — platform revenue = platform.fee only; order money is physical cash
+            $table->decimal('cash_gmv', 10, 2)->default(0);
+            $table->decimal('platform_fees', 10, 2)->default(0);
+            $table->decimal('cash_collected', 10, 2)->default(0);
             $table->timestamps();
 
             $table->unique(['date', 'scope', 'scope_id']);

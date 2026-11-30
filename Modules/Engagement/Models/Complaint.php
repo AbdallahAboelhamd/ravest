@@ -19,6 +19,7 @@ use Modules\Engagement\Enums\ComplaintStatus;
     'status',
     'resolution',
     'liability',
+    'attachments',
     'refund_payment_id',
     'resolved_at',
     'resolved_by',
@@ -32,6 +33,7 @@ class Complaint extends Model
     {
         return [
             'status' => ComplaintStatus::class,
+            'attachments' => 'array',
             'resolved_at' => 'datetime',
         ];
     }

@@ -21,6 +21,7 @@ return new class extends Migration
             $table->text('resolution')->nullable();
             // laundry|driver|platform|none — decided after investigation.
             $table->string('liability')->nullable();
+            $table->json('attachments')->nullable();
             $table->foreignId('refund_payment_id')->nullable()->constrained('payments')->nullOnDelete();
             $table->timestamp('resolved_at')->nullable();
             $table->foreignId('resolved_by')->nullable()->constrained('users')->nullOnDelete();

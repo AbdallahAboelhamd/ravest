@@ -15,10 +15,9 @@ use Modules\Admin\Enums\DailyStatsScope;
     'orders_count',
     'completed_count',
     'cancelled_count',
-    'gmv',
-    'platform_commission',
-    'driver_earnings',
-    'laundry_earnings',
+    'cash_gmv',
+    'platform_fees',
+    'cash_collected',
 ])]
 class DailyStat extends Model
 {
@@ -30,10 +29,9 @@ class DailyStat extends Model
         return [
             'scope' => DailyStatsScope::class,
             'date' => 'date',
-            'gmv' => 'decimal:2',
-            'platform_commission' => 'decimal:2',
-            'driver_earnings' => 'decimal:2',
-            'laundry_earnings' => 'decimal:2',
+            'cash_gmv' => 'decimal:2',
+            'platform_fees' => 'decimal:2',
+            'cash_collected' => 'decimal:2',
         ];
     }
 }
