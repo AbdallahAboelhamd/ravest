@@ -130,9 +130,9 @@ POST   /webhooks/payments/{gateway}       # payment status
 POST   /webhooks/sms/{provider}           # delivery receipts
 ```
 
-## Realtime Events (قنوات البث — Pusher/Ably أو polling)
+## Realtime Events (Laravel Reverb channels)
 
-> ملاحظة: Hostinger shared hosting مفيهوش WebSocket server → هنعتمد على Pusher/Ably SaaS أو polling. الأسماء دي هتفضل صالحة كـ event channels.
+> WebSocket شغال على VPS → Reverb. الأسماء دي هتبقى channel names فعلية.
 
 ```
 private-order.{id}     # تحديثات حالة الطلب للعميل/المغسلة/المندوب

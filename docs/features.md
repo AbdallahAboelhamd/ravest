@@ -21,7 +21,7 @@
 | F-10 | تصفح المغاسل (قريبة/تقييم/بحث) | ⬜ | Google Maps |
 | F-11 | عرض الخدمات والأسعار | ⬜ | |
 | F-12 | إنشاء طلب (عنوان+موعد+دفع) | ⬜ | |
-| F-13 | تتبع الطلب (12 حالة) | ⬜ | polling/realtime |
+| F-13 | تتبع الطلب (12 حالة) | ⬜ | Reverb realtime + FCM |
 | F-14 | إلغاء الطلب (قبل pickup) | ⬜ | |
 | F-15 | الدفع أونلاين | ⬜ | ⏳ بوابة الدفع غير محددة |
 | F-16 | تقييم المغسلة/السائق | ⬜ | |
@@ -82,8 +82,8 @@
 |---|---|---|---|
 | F-60 | Email OTP (Brevo) | ⬜ | |
 | F-61 | Push notifications (FCM) | ⬜ | |
-| F-62 | Queue workers (cron) | ⬜ | Hostinger |
+| F-62 | Queue workers (Supervisor) | ⬜ | VPS + Redis |
 | F-63 | Audit logs | ⬜ | |
-| F-64 | Backup DB | ⬜ | mysqldump cron |
+| F-64 | Backup DB | ⬜ | mysqldump cron على VPS |
 | F-65 | ZATCA e-invoicing | ⏸️ | Phase لاحقة |
-| F-66 | Realtime order tracking | ⏸️ | polling أو Pusher |
+| F-66 | Realtime order tracking | ⬜ | Laravel Reverb |

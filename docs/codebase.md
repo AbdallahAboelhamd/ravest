@@ -9,8 +9,8 @@
 - **OTP**: إيميل عبر **Brevo**
 - **Notifications**: Firebase **FCM**
 - **Maps**: Google Maps
-- **Queues**: cron-based على Hostinger shared (`queue:work --stop-when-empty`)
-- **Realtime**: مؤجل — polling أو Pusher/Ably (مفيش WebSocket على shared)
+- **Queues**: Redis + Supervisor (`queue:work` دايم)
+- **Realtime**: **Laravel Reverb** (WebSocket) + FCM fallback
 
 ## الـ Modules (مخطط — لسه في docs)
 
@@ -35,7 +35,7 @@ app/
 |---|---|---|
 | API versioning | `/api/v1` | مخطط |
 | Permissions | Spatie Permission أو roles+middleware | لم يُحسم |
-| Broadcasting | polling / Pusher / Ably | مؤجل |
+| Broadcasting | Laravel Reverb (WebSocket) | مقرر |
 | Storage | S3-compatible (صور هوية/مستندات) | مؤجل |
 | Payments | Moyasar / Tap / HyperPay | ⏳ قرار العميل |
 | Invoicing | ZATCA e-invoice | Phase لاحقة |
@@ -43,7 +43,7 @@ app/
 ## بيئة التطوير
 
 - `php artisan serve` للتطوير المحلي
-- SQLite محلياً — MySQL على Hostinger
+- SQLite محلياً — MySQL 8 على VPS
 - `php artisan db:seed` للبيانات التجريبية
 - الاختبارات: PHPUnit 12 + Pest (موجود في skeleton)
 

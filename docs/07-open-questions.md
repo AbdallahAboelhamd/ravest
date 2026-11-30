@@ -10,7 +10,7 @@
 |---|---|---|
 | 2 | **OTP** | ✅ **على الإيميل** (مش SMS) |
 | 3 | **قاعدة البيانات** | ✅ **MySQL** |
-| — | **الاستضافة** | ✅ **Hostinger shared** — لا WebSocket، queues عبر cron، SMTP محدود |
+| — | **الاستضافة** | ✅ **VPS** (اتغير من Hostinger shared) — WebSocket + Redis + supervisor متاحين |
 | 4 | **الخرائط** | ✅ **Google Maps** (API key) |
 | 5 | **الإشعارات** | ✅ **FCM من Firebase** — الـ token يتسجل مع تسجيل الحساب أو تسجيل الدخول |
 | 9 | **Multi-tenancy** | ✅ `laundry_id` FK — مش schema-per-laundry |
@@ -30,7 +30,7 @@
 | # | السؤال | الحالة |
 |---|---|---|
 | 1 | **بوابة الدفع** | ⏳ العميل لسه بيقرر — Moyasar/Tap/HyperPay |
-| 6 | **Realtime** | مؤجل — على shared: Pusher/Ably SaaS أو polling |
+| 6 | **Realtime** | ✅ **Laravel Reverb** (WebSocket على VPS) + FCM fallback |
 | 7 | **ZATCA e-invoicing** | مؤجل — Phase لاحقة على الأغلب |
 | 8 | **تخزين الملفات** | مؤجل — S3 خارجي مفضّل (صور هوية/مستندات) |
 | 10 | **Laundry App** | ⏳ تطبيق صاحب المغسلة ولا نسخة موبايل من اللوحة؟ + ناقص شاشة Settings في Figma |
@@ -65,13 +65,17 @@ GET  /loyalty/points                # الرصيد + تاريخ الحركات
 POST /orders/{id}/apply-points      { points } # خصم نقاط على طلب
 ```
 
-## تأثير قرارات Hostinger shared على المعمارية
+## تأثير قرار VPS على المعمارية
 
-- ❌ مفيش WebSocket server → Reverb/Pusher self-hosted مش هينفع
-  - **الحل**: Pusher/Ably SaaS (مدفوع) أو **polling** كل 10-30 ثانية (أبسط)
-- ⚠️ مفيش supervisor → queues عبر **cron** `queue:work --stop-when-empty`
-- ⚠️ SMTP مشترك بطيء → إيميلات OTP ممكن تتأخر → **Resend/SES/Mailgun** مفضّل
-- ⚠️ ملفات على سيرفر واحد → صور هوية/مستندات → **S3-compatible خارجي**
+VPS بيفتح كل الإمكانيات — مفيش قيود shared hosting:
+
+- ✅ **WebSocket شغال** → **Laravel Reverb** للـ realtime tracking (مع FCM كـ fallback)
+- ✅ **Redis** → queues + cache + rate limiting + geo-driver locations
+- ✅ **Supervisor** → `queue:work` دايم + `reverb:start` + `schedule:work`
+- ✅ **MySQL 8** على نفس السيرفر أو منفصل
+- ✅ **Brevo SMTP/API** من غير قيود
+- ⚠️ **مسؤولية أكبر علينا**: backup, SSL, firewall, monitoring, deploy pipeline
+- ⏳ لسه محتاجين نعرف: VPS provider + مواصفات (RAM/CPU/disk) + دومين + DNS
 
 ## ملاحظات من تحليل Figma
 

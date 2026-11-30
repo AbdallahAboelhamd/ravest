@@ -19,9 +19,9 @@
 - **Mail**: Brevo (Sendinblue) — transactional emails + OTP codes
 - **صلاحيات**: Spatie Laravel Permission أو جدول `roles` + middleware — الأدوار: `customer`, `driver`, `laundry_owner`, `laundry_staff`, `admin`, `admin_staff`
 - **اللغة**: عربي (RTL) + إنجليزي — `Accept-Language` header + Laravel localization
-- **قاعدة البيانات**: MySQL (Hostinger shared)
-- **Realtime**: ❌ Reverb مش ممكن على shared hosting —Alternatives: Pusher/Ably SaaS أو polling كل 10-30s
-- **Queues**: Redis queue للـ notifications، توليد الفواتير، توزيع الطلبات التلقائي — على shared: cron `queue:work --stop-when-empty` كل دقيقة
+- **قاعدة البيانات**: MySQL 8 على VPS
+- **Realtime**: **Laravel Reverb** (WebSocket) لتحديث حالة الطلب لحظياً + FCM push notifications
+- **Queues**: Redis queue — `queue:work` دايم عبر Supervisor
 - **Maps**: Google Maps / Mapbox للخرائط + مسافات — geocoding عند حفظ العناوين
 - **Payments**: بوابة سعودية ( Moyasar / Tap / HyperPay ) + الدفع عند الاستلام — **قرار مفتوح**
 - **OTP**: مزوّد SMS (Twilio / Unifonic / Msegat) — **قرار مفتوح**
