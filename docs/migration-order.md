@@ -1,6 +1,8 @@
 # Migration Order — ترتيب الـ migrations
 
-> ترتيب تنفيذ الـ migrations بالاعتماد على الـ FKs. مقسّم على 4 مجموعات للـ 3 agents. آخر تحديث: 2026-11-29
+> ترتيب تنفيذ الـ migrations بالاعتماد على الـ FKs. مقسّم على 4 مجموعات للـ 3 agents. آخر تحديث: 2026-12-01
+>
+> ⚠️ **Cash Model v0.2**: الترتيب نفسه — بس أعمدة `orders`/`payments`/`order_settlements`/`driver_assignments`/`order_pickups` اتغيرت حسب `module-contracts.md §0.2` (platform_fee + cash_amount_due + cash milestones + trip_fee_*). اقرأ `docs/04-database-schema.md` للأعمدة الدقيقة.
 
 ## القاعدة الأساسية
 

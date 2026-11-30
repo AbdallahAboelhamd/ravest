@@ -73,13 +73,11 @@ erDiagram
     driver_assignments ||--o{ order_pickups : references
     driver_assignments ||--o{ order_deliveries : references
 
-    %% Billing
+    %% Billing (cash model v0.2 — platform fee only; order money is physical cash)
     payments ||--o{ wallet_transactions : funds
     payments ||--o{ invoices : generates
     wallets ||--o{ wallet_transactions : ledger
     wallets ||--o{ payouts : debited
-    commissions ||--o{ order_settlements : applied_to
-    payouts ||--o{ order_settlements : settled_from
 
     %% Engagement
     referral_codes ||--o{ referrals : generated_from
@@ -291,8 +289,8 @@ erDiagram
         timestamp delivery_scheduled_at
         timestamp estimated_ready_at nullable
         boolean is_urgent
-        decimal estimated_total
-        decimal final_total nullable
+        decimal estimated_total "cash invoice value"
+        decimal final_total nullable "cash invoice value after weighing"
         decimal items_subtotal
         decimal extras_total
         decimal pickup_fee
@@ -302,9 +300,12 @@ erDiagram
         bigint offer_id nullable
         decimal offer_discount
         decimal points_discount
-        decimal total
-        string payment_status "pending|paid|failed|refunded|partially_refunded"
-        timestamp paid_at nullable
+        decimal total "= cash_amount_due"
+        decimal platform_fee "snapshot — admin setting platform.fee"
+        decimal cash_amount_due "laundry + both trip fees — paid cash to driver"
+        string payment_status "pending|paid|refunded — platform fee only"
+        timestamp paid_at nullable "platform fee paid_at"
+        timestamp platform_fee_paid_at nullable
         timestamp payment_expires_at nullable
         timestamp placed_at
         timestamp accepted_at nullable
@@ -373,6 +374,9 @@ erDiagram
         bigint laundry_received_by nullable
         int code_attempts default 0
         json photos
+        decimal cash_collected_amount nullable "driver confirmed cash received from customer"
+        timestamp cash_collected_at nullable
+        timestamp cash_handed_to_laundry_at nullable
         text condition_notes nullable
         UNIQUE(order_id)
     }
@@ -493,8 +497,11 @@ erDiagram
         decimal distance_km
         string distance_source "google|haversine_fallback"
         decimal weight_kg nullable
-        decimal earned_amount nullable
+        decimal earned_amount nullable "trip fee (cash) — from driver.trip_fee setting"
+        decimal trip_fee_snapshot nullable
         timestamp earned_calculated_at nullable
+        timestamp trip_fee_paid_at nullable "laundry paid driver in cash"
+        timestamp trip_fee_confirmed_at nullable "driver confirmed receipt in app"
         UNIQUE(order_id, leg, is_active)
     }
 
@@ -512,7 +519,7 @@ erDiagram
         bigint id PK
         bigint order_id nullable
         bigint user_id nullable
-        string type "charge|adjustment|refund|partial_refund"
+        string type "charge|refund — platform fee only"
         string gateway string nullable
         string gateway_ref unique nullable
         bigint parent_payment_id nullable
@@ -542,15 +549,15 @@ erDiagram
         bigint order_id unique
         string status "pending|settled|reversed"
         timestamp settled_at nullable
-        decimal laundry_gross
-        decimal commission_rate_snapshot
-        string commission_type_snapshot
-        decimal platform_commission
-        decimal laundry_net
-        decimal driver_pickup_earned
-        decimal driver_delivery_earned
+        decimal platform_fee_collected "online revenue — the only platform income"
+        decimal cash_amount_due "invoice total paid in cash"
+        decimal cash_collected "driver-confirmed"
+        decimal cash_handed_to_laundry "laundry-confirmed laundry price"
+        decimal laundry_price
+        decimal pickup_trip_fee_paid
+        decimal delivery_trip_fee_paid
         decimal points_discount_borne_by_platform
-        decimal platform_net
+        decimal platform_net "= platform_fee_collected"
     }
 
     wallets {
