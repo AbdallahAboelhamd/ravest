@@ -86,22 +86,43 @@
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `payments` | order_id, user_id, gateway, gateway_ref, amount, currency (SAR), status, paid_at |
-| `wallets` / `wallet_transactions` | owner (driver/laundry), balance, ledger entries |
-| `commissions` | configurable: scope (platform/driver/laundry), type (percent/fixed), value, service_id?/laundry_id? |
-| `payouts` | payee_type, payee_id, amount, status, paid_at, reference |
-| `invoices` | order_id/laundry, zatca fields (QR, uuid) — الفوترة الضريبية مذكورة في التصميم |
+| `payments` | order_id (nullable), user_id (nullable), type (charge|adjustment|refund|partial_refund), gateway (string nullable), gateway_ref (unique nullable), parent_payment_id (nullable), amount, refunded_amount (nullable), currency (SAR), status (pending|paid|failed), paid_at (nullable), refunded_at (nullable), failure_reason (nullable), metadata (json) |
+| `payment_webhook_events` | gateway, event_id, payload (json), received_at, processed_at (nullable), status (pending|processed|failed), UNIQUE(gateway, event_id) |
+| `order_settlements` | order_id (unique), status (pending|settled|reversed), settled_at (nullable), laundry_gross, commission_rate_snapshot, commission_type_snapshot, platform_commission, laundry_net, driver_pickup_earned, driver_delivery_earned, points_discount_borne_by_platform, platform_net |
+| `wallets` | owner_type (driver|laundry|platform), owner_id, pending_balance, available_balance, currency (SAR), last_activity_at, UNIQUE(owner_type, owner_id) |
+| `wallet_transactions` | wallet_id, payment_id (nullable), amount, type (credit|debit), reason (settlement|payout|refund_clawback|adjustment), reference_type (order|payout|commission), reference_id (NOT NULL), balance_after, available_at (nullable), created_at, UNIQUE(wallet_id, reference_type, reference_id, reason) |
+| `payout_accounts` | owner_type (driver|laundry), owner_id, type (iban|bank_account), account_number (encrypted), bank_name (nullable), account_holder_name (encrypted), iban_last4, iban_hash, currency (SAR), is_default, is_verified, verified_at (nullable), verified_by (nullable), UNIQUE(owner_type, owner_id, is_current) |
+| `commissions` | scope (platform|laundry|category), type (percent|fixed), value, category_id (nullable), laundry_id (nullable), effective_from, effective_to (nullable), is_active — الأولوية: category/laundry/global |
+| `payouts` | wallet_id, payout_account_id, payout_account_snapshot (json), payee_type (driver|laundry), payee_id, amount, currency (SAR), status (pending|processing|paid|failed|cancelled), requested_at, requested_by, processed_at (nullable), processed_by (nullable), reference (nullable), failure_reason (nullable), batch_reference (nullable) |
+| `invoices` | order_id (nullable), laundry_id (nullable), type (customer|laundry_commission), invoice_number (unique from sequence), subtotal, vat_amount (nullable), total, status (draft|issued|paid|cancelled), issued_at (nullable), paid_at (nullable), zatca_uuid (nullable), zatca_qr (nullable), metadata (json) |
+
+> `order_settlements` هو المصدر الوحيد لقيود المحفظة — يُحسب عند `OrderCompleted` ويُثبّت. لو الطلب اتسترد بعد التسوية: صف `reversed` وقيود عكسية.
+> `wallets.pending_balance` و`available_balance` — الأرباح تدخل pending وتتحول available بعد فترة (قرار العميل). كل قيد مع `lockForUpdate` على المحفظة داخل transaction.
+> `wallet_transactions` للفلوس فقط — النقاط لها ledger منفصل في الخطوة 6.
+> `commissions` للمنصة فقط — `scope = driver` ملغي. العمولة تُحسب على إجمالي خدمات المغسلة بعد خصم عرضها (افتراض).
+> `invoices.invoice_number` من sequence بقفل عشان بدون فجوات. VAT شاملة (افتراض من العميل) — `vat_amount` nullable لاحقاً عند ZATCA.
+> افتراضات: `platform_net` ممكن يبقى سالب (تقرير تحذير)، المنصة تتحمل `points_discount`، الرصيد السالب بعد الاسترداد يخصم من الدفعة التالية.
 
 ## Engagement
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `ratings` | order_id, rater_type, rater_id, laundry_id, driver_id, score, comment |
-| `complaints` | user_id, order_id, category, description, status, resolution |
-| `referral_codes` | user_id, code (unique), points_per_use, uses_count, is_active |
-| `referrals` | referrer_id, referred_user_id, code_id, order_id?, status (pending/qualified/rewarded), rewarded_at |
-| `point_transactions` | user_id, order_id?, points (+earn/-redeem), reason (referral_use/order_discount/expiry), balance_after, expires_at? |
-| `coupons` | code, discount, points_cost, expires_at, usage |
+| `ratings` | order_id, rater_type (customer|laundry|driver), rater_id, target_type (laundry|driver), target_id, score (1-5), comment, created_at, UNIQUE(order_id, rater_type, target_type) — بعد `delivered` فقط |
+| `complaints` | user_id, order_id, category, description, status (pending|investigating|resolved|rejected), resolution (nullable), liability (laundry|driver|platform|none), refund_payment_id (nullable), resolved_at (nullable), resolved_by (nullable) |
+| `referral_codes` | user_id, code (unique), points_per_use, uses_count, is_active, expires_at (nullable) |
+| `referrals` | referrer_id, referred_user_id (unique), referral_code_id, order_id (nullable), status (pending|qualified|rewarded|expired), rewarded_at (nullable) — النقاط تُمنح بعد أول طلب مكتمل ومدفوع للمحال |
+| `point_transactions` | user_id, points (+earn/-redeem), reason (referral_use|order_discount|expiry|admin_adjustment), reference_type (order|referral), reference_id (nullable), balance_after, expires_at (nullable), created_at, UNIQUE(reason, reference_type, reference_id) — منع الرصيد السالب |
+| `faqs` | category, question_ar, question_en, answer_ar, answer_en, sort_order, is_active — محتوى ثابت للدعم |
+| `policies` | slug (unique), title_ar, title_en, content_ar, content_en, version, effective_from, is_current — الشروط والخصوصية والسياسات |
+| `support_tickets` | user_id, subject, category, status (open|in_progress|resolved|closed), priority (low|medium|high|urgent), created_by, resolved_at (nullable), resolved_by (nullable) |
+| `support_messages` | support_ticket_id, sender_type (user|admin), sender_id, message, attachments (json), created_at |
+
+> افتراضات الخطوة 6:
+> - منع تلاعب الإحالات: `UNIQUE(referred_user_id)` — العميل الجديد يستخدم كود واحد بس، منع إحالة النفس. النقاط تُمنح بعد أول طلب مكتمل ومدفوع للمحال.
+> - `point_transactions`: ledger بـ `UNIQUE` على (reason, reference_type, reference_id) ومنع الرصيد السالب. انتهاء النقاط لو العميل عايز (قرار لاحق).
+> - التقييم: مرة لكل (order، rater، target)، بعد `delivered` فقط، و`rating_avg` يتحدث بـ job.
+> - الشكاوى والدعم: `complaints` للطلبات، و`support_tickets` + `support_messages` للدعم العام. محتوى ثابت (FAQ والسياسات) في `faqs` و`policies` بنسخ ولغتين.
+> - ربط الشكوى بالاسترداد (`refund_payment_id`) وتحمل التكلفة (`liability`).
 
 ## Platform Settings (Admin)
 
