@@ -10,32 +10,55 @@
 | `user_profiles` | user_id, avatar, gender, national_id?, locale |
 | `otp_codes` / `verification_codes` | phone/email, code, expires_at, attempts, consumed_at |
 | `devices` | user_id, fcm_token, platform (ios/android), device_id |
-| `addresses` | user_id, label (home/work/other), line1, line2, city, district, lat, lng, is_default |
+| `addresses` | user_id, label (home/work/other), line1, line2, city, district, lat, lng, is_default, service_zone_id (nullable, يحسب عند الحفظ: أقرب zone داخل radius), softDeletes |
 | `payment_methods` | user_id, type (card/apple_pay/mada), gateway_token, last4, brand, expiry — **ممنوع نخزن PAN** |
 
 ## Catalog
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `laundries` | owner_id, name_ar/en, slug, logo, phone, email, lat, lng, address, working_hours (json), is_open, status (pending/approved/suspended), rating_avg |
-| `service_areas` | laundry_id, city, district, delivery_fee, is_active |
-| `categories` | name_ar/en, icon, sort_order |
-| `services` | laundry_id, category_id, name_ar/en, type (wash/iron/dry_clean/furniture/special), unit (kg/piece/order), base_price, min_order_amount, is_active |
-| `service_extras` | service_id, name (تعطير، كي ياقة...), price, is_active |
-| `offers` | laundry_id, name, discount_type (percent/fixed), value, code?, starts_at, ends_at, usage_limit |
-| `laundry_staff` | laundry_id, user_id, role (owner/manager/staff), permissions json |
+| `laundries` | owner_id, name_ar/en, slug (unique), logo, phone, email, address_line, lat, lng, working_hours (json), is_open, status (pending/approved/rejected/suspended), rating_avg, rating_count, softDeletes |
+| `laundry_staff` | laundry_id, user_id, role (manager|staff), permissions (json, null=full), UNIQUE(laundry_id, user_id) |
+| `service_zones` | city, district, center_lat, center_lng, radius_km, pickup_fee, delivery_fee, is_active |
+| `laundry_zones` | laundry_id, service_zone_id, extra_fee, UNIQUE(laundry_id, service_zone_id) |
+| `categories` | name_ar/en, icon, sort_order, is_active |
+| `services` | laundry_id, category_id, name_ar/en, unit (piece|kg|order), min_order_amount, sort_order, is_active, softDeletes |
+| `garment_types` | name_ar/en, icon, sort_order, is_active |
+| `service_prices` | laundry_id, service_id, garment_type_id (nullable), price, is_active, UNIQUE(service_id, garment_type_id) — Form Request يتأكد service.laundry_id == laundry_id |
+| `laundry_extras` | laundry_id, name_ar/en, price, pricing_unit (per_order|per_piece), is_active |
+| `offers` | laundry_id, name_ar/en, discount_type (percent|fixed), value, code (nullable), starts_at, ends_at, usage_limit, used_count, is_active |
+
+> ملاحظات التنفيذ:
+> - `service_prices.laundry_id` مكرر — `service_id` يوصل للمغسلة، بس محفوظ للـ queries السريعة. Form Request لازم يتأكد `service.laundry_id == laundry_id`.
+> - `garment_type_id` nullable: لو `unit=kg`، السعر موحد بالكيلو وغير مرتبط بنوع القطعة. لو `unit=piece`، السعر حسب النوع. UNIQUE مع NULL بيتعامل بحذر في MySQL — لازم validation يدوي للتكرار.
+> - `services.name` مش لازم يكرر `categories.name` — لو الخدمة مجرد تصنيف (غسيل/كي) ممكن نكتفي بـ `categories` + `service_prices`. لو فيه تمييز فعلي (غسيل سريع/عادي) يبقى لازم.
+
+> `service_prices.garment_type_id` nullable لدعم `unit=kg` — السعر موحد بالكيلو، أو `unit=piece` مع سعر حسب نوع القطعة. UNIQUE في MySQL بيتعامل مع NULL بحذر، لازم validation للتكرار.
 
 ## Orders
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `orders` | order_number (CL-89241), customer_id, laundry_id, status (enum 12 حالة), pickup_address_id, delivery_address_id, pickup_scheduled_at, delivery_scheduled_at, subtotal, extras_total, delivery_fee, discount, total, payment_method, payment_status, driver_id (للأخيرة), notes, timeline_at |
-| `order_items` | order_id, service_id, item_name, quantity, unit, unit_price, notes, weight_kg? |
+| `orders` | order_number (unique, يتولد بعد insert مثل "CL-{id}"), customer_id, laundry_id, status (enum 12 حالة), pickup_address_id, delivery_address_id, pickup_zone_id, delivery_zone_id, pickup_scheduled_at, delivery_scheduled_at, estimated_total, final_total, pickup_fee, delivery_fee, extra_fee, offer_id, offer_discount, points_discount, subtotal, total, payment_method, payment_status, notes, timeline_at, softDeletes |
+| `order_items` | order_id, service_id, garment_type_id, name_ar, name_en, quantity, unit, unit_price, notes, weight_kg? — snapshots كاملة |
+| `order_extras` | order_id, laundry_extra_id, name_ar, name_en, price, pricing_unit, quantity — الإضافات على مستوى الطلب (تعطير +3 ر.س) |
 | `order_status_history` | order_id, from_status, to_status, actor_type, actor_id, note, created_at |
 | `order_pickups` | order_id, driver_id, received_at, pieces_count, weight_kg, pickup_code, photos json, condition_notes |
 | `order_deliveries` | order_id, driver_id, delivered_at, otp_verified / signature_url, photos |
-| `laundry_order_notes` | order_id, staff_id, internal_notes, price_adjustment?, final_price |
+| `laundry_order_notes` | order_id, staff_id, internal_notes, price_adjustment?, final_price, adjustment_reason |
 | `laundry_cycles` | order_id, stage (received/inspecting/washing/ironing/packing/ready), staff_id, at |
+| `offer_redemptions` | offer_id, user_id, order_id, redeemed_at — لمنع استخدام نفس العرض مرتين |
+
+> Snapshots في orders: `pickup_fee`, `delivery_fee`, `extra_fee`, `offer_discount`, `points_discount`, `total` تنسخ وقت الطلب عشان تغييرات الأسعار لاحقاً ما تكسرش الطلبات القديمة.
+> `pickup_zone_id` و`delivery_zone_id` منفصلين لأن الاستلام والتسليم ممكن يكونوا في منطقتين مختلفتين.
+> `driver_id` مش في `orders` — السائقين في `driver_assignments` (الخطوة 4).
+
+> ملاحظات التنفيذ:
+> - التحقيق وقت الإنشاء: المغسلة تغطي منطقة الاستلام والتسليم (`laundry_zones`)، `approved` و`is_open`، الحد الأدنى `min_order_amount`، العرض صالح ولم يتجاوز `usage_limit` والعميل ما استخدمهوش قبل كده (`offer_redemptions`) — كل ده داخل transaction مع `lockForUpdate` على العرض.
+> - `estimated_total` (وقت الطلب) و`final_total` (بعد وزن المغسلة) — الفرق يتسجل في `laundry_order_notes` مع السبب. السؤال المفتوح: الفرق بين التقديري والنهائي — يحصل أو يترد تلقائياً؟ ولا موافقة العميل؟
+> - الدفع قبل الإنشاء: الطلب يتنشأ بحالة `pending_payment` داخلياً ويتحول لـ `created` بعد تأكيد الـ webhook — لأن مفيش بوابة دفع atomic. `payment_status` مستقل عن الـ 12 حالة.
+> - `cancelled` و`returned` حالات إدارية خارج الـ 12 حالة — في `order_status_history` مع `cancelled_by` و`cancel_reason`.
+> - Indexes: `(customer_id, status)`, `(laundry_id, status)`, `created_at`, unique على `order_number`.
 
 ## Logistics (Drivers)
 
@@ -100,5 +123,6 @@ enum OrderStatus: string {
 ### قواعد الحالة المهمة
 
 - **إلغاء العميل**: مسموح فقط قبل `picked_up` (يعني قبل ما السائق يستلم الملابس فعلياً). بعد `picked_up` → لا يمكن الإلغاء عادي → شكوى/استرجاع.
-- **الدفع**: أونلاين عبر بوابة الدفع عند إنشاء الطلب — لو الدفع فشل الطلب لا يتنشأ.
+- **الدفع**: أونلاين عبر بوابة الدفع عند إنشاء الطلب — الطلب يتنشأ بحالة `pending_payment` داخلياً ويتحول لـ `created` بعد تأكيد الـ webhook. لو الدفع فشل، الطلب ما يتحولش.
 - **التسعير**: نموذج متعدد — **السائق**: أجر بالكيلو + المسافة لكل رحلة، **المغسلة**: سعر بالقطعة. `order_items` محتاج `weight_kg` + `distance_km` + `piece_count` عشان نحسب مستحقات كل طرف.
+- **الفرق بين التقديري والنهائي**: يُسجل في `laundry_order_notes` مع السبب. التصرف (حصيل/رد) يعتمد على قرار العميل (سؤال #19 في 07-open-questions).
