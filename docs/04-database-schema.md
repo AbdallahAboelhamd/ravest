@@ -26,7 +26,7 @@
 | `garment_types` | name_ar/en, icon, sort_order, is_active |
 | `service_prices` | laundry_id, service_id, garment_type_id (nullable), price, is_active, UNIQUE(service_id, garment_type_id) — Form Request يتأكد service.laundry_id == laundry_id |
 | `laundry_extras` | laundry_id, name_ar/en, price, pricing_unit (per_order|per_piece), is_active |
-| `offers` | laundry_id, name_ar/en, discount_type (percent|fixed), value, code (nullable), starts_at, ends_at, usage_limit, used_count, is_active |
+| `offers` | laundry_id, name_ar/en, discount_type (percent|fixed), value, code (nullable), starts_at, ends_at, usage_limit, used_count, per_user_limit (default 1), is_active |
 
 > ملاحظات التنفيذ:
 > - `service_prices.laundry_id` مكرر — `service_id` يوصل للمغسلة، بس محفوظ للـ queries السريعة. Form Request لازم يتأكد `service.laundry_id == laundry_id`.
@@ -39,26 +39,31 @@
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `orders` | order_number (unique, يتولد بعد insert مثل "CL-{id}"), customer_id, laundry_id, status (enum 12 حالة), pickup_address_id, delivery_address_id, pickup_zone_id, delivery_zone_id, pickup_scheduled_at, delivery_scheduled_at, estimated_total, final_total, pickup_fee, delivery_fee, extra_fee, offer_id, offer_discount, points_discount, subtotal, total, payment_method, payment_status, notes, timeline_at, softDeletes |
-| `order_items` | order_id, service_id, garment_type_id, name_ar, name_en, quantity, unit, unit_price, notes, weight_kg? — snapshots كاملة |
-| `order_extras` | order_id, laundry_extra_id, name_ar, name_en, price, pricing_unit, quantity — الإضافات على مستوى الطلب (تعطير +3 ر.س) |
-| `order_status_history` | order_id, from_status, to_status, actor_type, actor_id, note, created_at |
-| `order_pickups` | order_id, driver_id, received_at, pieces_count, weight_kg, pickup_code, photos json, condition_notes |
-| `order_deliveries` | order_id, driver_id, delivered_at, otp_verified / signature_url, photos |
-| `laundry_order_notes` | order_id, staff_id, internal_notes, price_adjustment?, final_price, adjustment_reason |
-| `laundry_cycles` | order_id, stage (received/inspecting/washing/ironing/packing/ready), staff_id, at |
-| `offer_redemptions` | offer_id, user_id, order_id, redeemed_at — لمنع استخدام نفس العرض مرتين |
+| `orders` | order_number (unique, nullable at insert then filled), customer_id, laundry_id, status (pending_payment + 12 حالة + cancelled + returned), pickup_address_id (nullable), delivery_address_id (nullable), pickup_zone_id (nullable), delivery_zone_id (nullable), pickup_address_snapshot (json), delivery_address_snapshot (json), contact_phone (nullable), pickup_scheduled_at, delivery_scheduled_at, estimated_ready_at (nullable), is_urgent, estimated_total, final_total (nullable), items_subtotal, extras_total, pickup_fee, delivery_fee, extra_fee, vat_amount (nullable), offer_id (nullable), offer_discount, points_discount, total, payment_status (pending|paid|failed|refunded|partially_refunded), paid_at (nullable), payment_expires_at (nullable), placed_at, accepted_at (nullable), completed_at (nullable), cancelled_at (nullable), cancelled_by_role (nullable), cancel_reason (nullable), status_changed_at, customer_confirmed_at (nullable), idempotency_key (unique with customer_id), pickup_code (encrypted), delivery_code (encrypted), notes |
+| `order_items` | order_id, service_id, garment_type_id (nullable), garment_name_ar (snapshot), garment_name_en (snapshot), name_ar (snapshot), name_en (snapshot), quantity, actual_quantity, unit, unit_price (snapshot), line_total, notes, weight_kg (nullable), actual_weight_kg (nullable) |
+| `order_extras` | order_id, laundry_extra_id, name_ar (snapshot), name_en (snapshot), price (snapshot), pricing_unit, quantity |
+| `order_status_history` | order_id, from_status (nullable), to_status, actor_role (customer|driver|laundry_staff|admin|system), actor_user_id (nullable), note, created_at |
+| `order_pickups` | order_id, driver_assignment_id (nullable), received_at (nullable), pieces_count (nullable), weight_kg (nullable), code_attempts (default 0), photos (json), condition_notes (nullable), UNIQUE(order_id) |
+| `order_deliveries` | order_id, driver_assignment_id (nullable), delivered_at (nullable), verified_at (nullable), signature_url (nullable), code_attempts (default 0), photos (json), UNIQUE(order_id) |
+| `order_price_adjustments` | order_id, staff_id (nullable), old_total, new_total, reason, status (pending_customer|approved|rejected|auto_approved), decided_at (nullable), created_at |
+| `laundry_order_notes` | order_id, staff_id (nullable), note, created_at |
+| `laundry_cycles` | order_id, stage (received|inspecting|washing|ironing|packing|ready), staff_id (nullable), started_at, ended_at (nullable) |
+| `offer_redemptions` | offer_id, user_id, order_id, redeemed_at, released_at (nullable) — UNIQUE(offer_id, user_id, order_id). التحقق من `offers.per_user_limit` داخل transaction. لو الطلب اتلغى، `released_at` يُضبط و`used_count` يرجع. |
 
-> Snapshots في orders: `pickup_fee`, `delivery_fee`, `extra_fee`, `offer_discount`, `points_discount`, `total` تنسخ وقت الطلب عشان تغييرات الأسعار لاحقاً ما تكسرش الطلبات القديمة.
+> Snapshots كاملة: الأسعار والرسوم والـ addresses تنسخ وقت الطلب — التغييرات اللاحقة ما تكسرش الطلبات القديمة.
 > `pickup_zone_id` و`delivery_zone_id` منفصلين لأن الاستلام والتسليم ممكن يكونوا في منطقتين مختلفتين.
-> `driver_id` مش في `orders` — السائقين في `driver_assignments` (الخطوة 4).
+> `driver_id` مش في `orders` — السائقين في `driver_assignments` (الخطوة 4). `order_pickups/deliveries` تشير لـ `driver_assignment_id`.
+> مفيش `softDeletes` على `orders` — الطلبات سجلات مالية، ما تتحذفش.
 
 > ملاحظات التنفيذ:
-> - التحقيق وقت الإنشاء: المغسلة تغطي منطقة الاستلام والتسليم (`laundry_zones`)، `approved` و`is_open`، الحد الأدنى `min_order_amount`، العرض صالح ولم يتجاوز `usage_limit` والعميل ما استخدمهوش قبل كده (`offer_redemptions`) — كل ده داخل transaction مع `lockForUpdate` على العرض.
-> - `estimated_total` (وقت الطلب) و`final_total` (بعد وزن المغسلة) — الفرق يتسجل في `laundry_order_notes` مع السبب. السؤال المفتوح: الفرق بين التقديري والنهائي — يحصل أو يترد تلقائياً؟ ولا موافقة العميل؟
-> - الدفع قبل الإنشاء: الطلب يتنشأ بحالة `pending_payment` داخلياً ويتحول لـ `created` بعد تأكيد الـ webhook — لأن مفيش بوابة دفع atomic. `payment_status` مستقل عن الـ 12 حالة.
-> - `cancelled` و`returned` حالات إدارية خارج الـ 12 حالة — في `order_status_history` مع `cancelled_by` و`cancel_reason`.
-> - Indexes: `(customer_id, status)`, `(laundry_id, status)`, `created_at`, unique على `order_number`.
+> - قاعدة الإلغاء: مسموح في الحالات 1-4 فقط (`created` → `awaiting_pickup_driver`). ممنوع من `pickup_in_transit` (بعد تأكيد السائق للاستلام). التحقق server-side داخل transaction مع `lockForUpdate`.
+> - `pending_payment` حالة داخلية — العميل مايشوفش الطلب كفعّال في "طلباتي". cron يلغي الطلبات غير المدفوعة بعد `payment_expires_at`.
+> - التحقيق وقت الإنشاء: المغسلة تغطي منطقة الاستلام والتسليم (`laundry_zones`)، `approved` و`is_open`، الحد الأدنى `min_order_amount`، العرض صالح ولم يتجاوز `usage_limit` والعميل ما استخدمهوش قبل كده (`offer_redemptions` + `offers.per_user_limit`) — كل ده داخل transaction مع `lockForUpdate`.
+> - `estimated_total` (وقت الطلب) و`final_total` (بعد وزن المغسلة) — الفرق يُسجل في `order_price_adjustments` بحالة وينتظر موافقة/تحصيل حسب السياسة.
+> - الدفع: يتحصّل المبلغ التقديري كامل وقت الطلب، والفرق بعد كده كـ عملية منفصلة في `payments` (type: charge | adjustment | refund).
+> - الضريبة (VAT): الأسعار شاملة الضريبة (افتراض) — لو القرار تاني نضيف `vat_amount` وحسابات ZATCA لاحقاً.
+> - `idempotency_key` unique مع `customer_id` عشان إعادة المحاولة من الموبايل ما تكرّرش الطلب.
+> - Indexes: `(customer_id, status)`, `(laundry_id, status)`, `(status, created_at)`, `(pickup_zone_id, status)`, `(payment_status)`, unique على `order_number`، unique على `(customer_id, idempotency_key)`.
 
 ## Logistics (Drivers)
 
@@ -102,19 +107,21 @@
 
 ```php
 enum OrderStatus: string {
-    case Created = 'created';
-    case AwaitingLaundryAccept = 'awaiting_laundry_accept';
-    case LaundryAccepted = 'laundry_accepted';
-    case AwaitingPickupDriver = 'awaiting_pickup_driver';
-    case PickupInTransit = 'pickup_in_transit';      // الملابس في طريقها للمغسلة
-    case PickedUp = 'picked_up';                      // تم استلام الملابس
-    case Washing = 'washing';
-    case Ironing = 'ironing';
-    case Ready = 'ready';
-    case AwaitingDeliveryDriver = 'awaiting_delivery_driver';
-    case OutForDelivery = 'out_for_delivery';
-    case Delivered = 'delivered';
-    // + cancelled, returned للـ admin
+    case PendingPayment = 'pending_payment';          // داخلي — قبل تأكيد الدفع
+    case Created = 'created';                        // 1
+    case AwaitingLaundryAccept = 'awaiting_laundry_accept'; // 2
+    case LaundryAccepted = 'laundry_accepted';        // 3
+    case AwaitingPickupDriver = 'awaiting_pickup_driver';     // 4
+    case PickupInTransit = 'pickup_in_transit';       // 5 — الملابس اتسلّمت من العميل وفي الطريق للمغسلة
+    case PickedUp = 'picked_up';                      // 6 — المغسلة استلمت الملابس
+    case Washing = 'washing';                         // 7
+    case Ironing = 'ironing';                          // 8
+    case Ready = 'ready';                             // 9
+    case AwaitingDeliveryDriver = 'awaiting_delivery_driver'; // 10
+    case OutForDelivery = 'out_for_delivery';          // 11
+    case Delivered = 'delivered';                     // 12
+    case Cancelled = 'cancelled';                     // إداري — ملغي
+    case Returned = 'returned';                       // إداري — مسترجع
 }
 ```
 
@@ -122,7 +129,7 @@ enum OrderStatus: string {
 
 ### قواعد الحالة المهمة
 
-- **إلغاء العميل**: مسموح فقط قبل `picked_up` (يعني قبل ما السائق يستلم الملابس فعلياً). بعد `picked_up` → لا يمكن الإلغاء عادي → شكوى/استرجاع.
-- **الدفع**: أونلاين عبر بوابة الدفع عند إنشاء الطلب — الطلب يتنشأ بحالة `pending_payment` داخلياً ويتحول لـ `created` بعد تأكيد الـ webhook. لو الدفع فشل، الطلب ما يتحولش.
+- **إلغاء العميل**: مسموح فقط في الحالات 1-4 (`created` → `awaiting_pickup_driver`). ممنوع من `pickup_in_transit` (بعد تأكيد السائق للاستلام). التحقق server-side داخل transaction مع `lockForUpdate` عشان لو العميل ضغط إلغاء والسائق ضغط تأكيد استلام في نفس اللحظة، واحد منهم بس ينجح.
+- **الدفع**: أونلاين عبر بوابة الدفع عند إنشاء الطلب — الطلب يتنشأ بحالة `pending_payment` داخلياً ويتحول لـ `created` بعد تأكيد الـ webhook. لو الدفع فشل، الطلب ما يتحولش. cron يلغي الطلبات غير المدفوعة بعد `payment_expires_at`.
 - **التسعير**: نموذج متعدد — **السائق**: أجر بالكيلو + المسافة لكل رحلة، **المغسلة**: سعر بالقطعة. `order_items` محتاج `weight_kg` + `distance_km` + `piece_count` عشان نحسب مستحقات كل طرف.
-- **الفرق بين التقديري والنهائي**: يُسجل في `laundry_order_notes` مع السبب. التصرف (حصيل/رد) يعتمد على قرار العميل (سؤال #19 في 07-open-questions).
+- **الفرق بين التقديري والنهائي**: يُسجل في `order_price_adjustments` بحالة وينتظر موافقة/تحصيل حسب السياسة المعلّقة (سؤال #19 في 07-open-questions).

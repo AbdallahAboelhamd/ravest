@@ -30,7 +30,7 @@ admin_staff    — صلاحيات محددة من الأدمن
 
 ## قواعد أمنية للـ domain
 
-- **إلغاء الطلب**: عميل يقدر يلغي فقط قبل `picked_up` — يتحقق server-side مش client-side
+- **إلغاء الطلب**: عميل يقدر يلغي فقط في الحالات 1-4 (`created` → `awaiting_pickup_driver`). ممنوع من `pickup_in_transit` (بعد تأكيد السائق للاستلام). التحقق server-side داخل transaction مع `lockForUpdate`.
 - **OTP**: 6 digits، expiry 10 دقائق، max 5 محاولات، rate limit على الإرسال (3/15min)
 - **صور الهوية/المستندات**: signed URLs + private storage — مش public
 - **الدفع**: ممنوع تخزين PAN — tokenization عبر بوابة الدفع بس
