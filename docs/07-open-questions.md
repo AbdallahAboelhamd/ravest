@@ -10,7 +10,7 @@
 |---|---|---|
 | 2 | **OTP** | ✅ **على الإيميل** (مش SMS) |
 | 3 | **قاعدة البيانات** | ✅ **MySQL** |
-| — | **الاستضافة** | ✅ **VPS** (اتغير من Hostinger shared) — WebSocket + Redis + supervisor متاحين |
+| — | **الاستضافة** | ✅ **Hostinger shared** (اتغير القرار من VPS لـ shared) — WebSocket مش متاح، Reverb غير مدعوم، polling أو Pusher/Ably SaaS لازم، queues via cron |
 | 4 | **الخرائط** | ✅ **Google Maps** (API key) |
 | 5 | **الإشعارات** | ✅ **FCM من Firebase** — الـ token يتسجل مع تسجيل الحساب أو تسجيل الدخول |
 | 9 | **Multi-tenancy** | ✅ `laundry_id` FK — مش schema-per-laundry |
@@ -30,7 +30,7 @@
 | # | السؤال | الحالة |
 |---|---|---|
 | 1 | **بوابة الدفع** | ⏳ العميل لسه بيقرر — Moyasar/Tap/HyperPay |
-| 6 | **Realtime** | ✅ **Laravel Reverb** (WebSocket على VPS) + FCM fallback |
+| 6 | **Realtime** | ✅ **polling أو Pusher/Ably SaaS** (Reverb غير مدعوم على shared) + FCM fallback |
 | 7 | **ZATCA e-invoicing** | مؤجل — Phase لاحقة على الأغلب |
 | 8 | **تخزين الملفات** | مؤجل — S3 خارجي مفضّل (صور هوية/مستندات) |
 | 10 | **Laundry App** | ⏳ تطبيق صاحب المغسلة ولا نسخة موبايل من اللوحة؟ + ناقص شاشة Settings في Figma |
@@ -40,6 +40,8 @@
 | 18 | **الشروط والخصوصية** | ⏳ النص القانوني جاهز؟ |
 | 19 | **الفرق بين التقديري والنهائي** | ⏳ لو السعر النهائي بعد الوزن اختلف عن التقديري — يحصل أو يترد تلقائياً؟ ولا موافقة العميل؟ |
 | 20 | **الدفع على مرحلتين** | ⏳ دفع كامل وقت الطلب (تقديري + رسوم)؟ ولا تأمين/hold؟ ولا دفع على مرحلتين؟ |
+| 21 | **تعويض السائق عند الإلغاء** | ⏳ لو العميل ألغى بعد ما السائق قبل المهمة وكان في الطريق: بدون تعويض، أو تعويض ثابت، أو نسبة من رسوم الاستلام؟ |
+| 22 | **أسعار السائق** | ⏳ من يحدد سعر الكيلو وسعر الكيلومتر: الإدارة كقيمة عامة، ولا تختلف حسب المنطقة أو نوع المركبة؟ |
 
 ## افتراضات مؤقتة (معلّقة على تأكيد العميل)
 
@@ -51,6 +53,8 @@
 | **الدفع**: يتحصّل المبلغ التقديري كامل وقت الطلب، والفرق بعد كده كـ عملية منفصلة في `payments` (type: charge | adjustment | refund) |
 | **الضريبة (VAT)**: الأسعار شاملة الضريبة (افتراض) — لو القرار تاني نضيف `vat_amount` وحسابات ZATCA لاحقاً |
 | **رقم الهاتف**: إجباري قبل أول طلب (أرجح من `contact_phone` على الطلب) |
+| **تعويض السائق عند الإلغاء**: افتراض مؤقت = بدون تعويض — يمكن تعديله حسب سياسة العميل |
+| **أسعار السائق**: افتراض مؤقت = الإدارة تضع قيم عامة في `settings` — لاحقاً ممكن override حسب المنطقة أو نوع المركبة |
 
 ## نظام النقاط (Referrals/Rewards) — التفاصيل
 
@@ -78,17 +82,16 @@ GET  /loyalty/points                # الرصيد + تاريخ الحركات
 POST /orders/{id}/apply-points      { points } # خصم نقاط على طلب
 ```
 
-## تأثير قرار VPS على المعمارية
+## تأثير قرار Hostinger shared على المعمارية
 
-VPS بيفتح كل الإمكانيات — مفيش قيود shared hosting:
+Hostinger shared ليها قيود مش في VPS:
 
-- ✅ **WebSocket شغال** → **Laravel Reverb** للـ realtime tracking (مع FCM كـ fallback)
-- ✅ **Redis** → queues + cache + rate limiting + geo-driver locations
-- ✅ **Supervisor** → `queue:work` دايم + `reverb:start` + `schedule:work`
-- ✅ **MySQL 8** على نفس السيرفر أو منفصل
-- ✅ **Brevo SMTP/API** من غير قيود
-- ⚠️ **مسؤولية أكبر علينا**: backup, SSL, firewall, monitoring, deploy pipeline
-- ⏳ لسه محتاجين نعرف: VPS provider + مواصفات (RAM/CPU/disk) + دومين + DNS
+- ❌ **WebSocket مش مدعوم** → **polling أو Pusher/Ably SaaS** للـ realtime tracking (مع FCM كـ fallback)
+- ⚠️ **Redis مش مضمون** → database queue أو Redis إن توفر، وcache من file أو Redis إن توفر
+- ❌ **Supervisor مش موجود** → `queue:work --stop-when-empty` عبر cron كل دقيقة
+- ✅ **MySQL** متاح على السيرفر
+- ✅ **Brevo SMTP/API** شغال (SMTP مشترك بطيء، لذلك Brevo SaaS)
+- ⚠️ **دورات حذف البيانات مهمة**: `driver_locations` retention 7 أيام، cron بينظّف
 
 ## ملاحظات من تحليل Figma
 

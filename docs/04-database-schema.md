@@ -43,7 +43,7 @@
 | `order_items` | order_id, service_id, garment_type_id (nullable), garment_name_ar (snapshot), garment_name_en (snapshot), name_ar (snapshot), name_en (snapshot), quantity, actual_quantity, unit, unit_price (snapshot), line_total, notes, weight_kg (nullable), actual_weight_kg (nullable) |
 | `order_extras` | order_id, laundry_extra_id, name_ar (snapshot), name_en (snapshot), price (snapshot), pricing_unit, quantity |
 | `order_status_history` | order_id, from_status (nullable), to_status, actor_role (customer|driver|laundry_staff|admin|system), actor_user_id (nullable), note, created_at |
-| `order_pickups` | order_id, driver_assignment_id (nullable), received_at (nullable), pieces_count (nullable), weight_kg (nullable), code_attempts (default 0), photos (json), condition_notes (nullable), UNIQUE(order_id) |
+| `order_pickups` | order_id, driver_assignment_id (nullable), received_at (nullable), pieces_count (nullable), weight_kg (nullable), handed_to_laundry_at (nullable), laundry_received_at (nullable), laundry_received_by (nullable, staff user), code_attempts (default 0), photos (json), condition_notes (nullable), UNIQUE(order_id) — الانتقال لـ `picked_up` يحصل عند تأكيد المغسلة (laundry_received_at)، مش السائق |
 | `order_deliveries` | order_id, driver_assignment_id (nullable), delivered_at (nullable), verified_at (nullable), signature_url (nullable), code_attempts (default 0), photos (json), UNIQUE(order_id) |
 | `order_price_adjustments` | order_id, staff_id (nullable), old_total, new_total, reason, status (pending_customer|approved|rejected|auto_approved), decided_at (nullable), created_at |
 | `laundry_order_notes` | order_id, staff_id (nullable), note, created_at |
@@ -57,6 +57,8 @@
 
 > ملاحظات التنفيذ:
 > - قاعدة الإلغاء: مسموح في الحالات 1-4 فقط (`created` → `awaiting_pickup_driver`). ممنوع من `pickup_in_transit` (بعد تأكيد السائق للاستلام). التحقق server-side داخل transaction مع `lockForUpdate`.
+> - إلغاء العميل بعد قبول السائق: يُلغي `driver_assignments` تلقائياً مع `status = cancelled` و`cancel_reason = order_cancelled`. `driver_compensable` يُقرر حسب سياسة العميل (سؤال #21).
+> - Race condition: الإلغاء من العميل وتأكيد الاستلام من السائق يتنفذوا داخل transaction مع `lockForUpdate` على الطلب — أول واحد ينجح والتاني يرجّع رفض واضح.
 > - `pending_payment` حالة داخلية — العميل مايشوفش الطلب كفعّال في "طلباتي". cron يلغي الطلبات غير المدفوعة بعد `payment_expires_at`.
 > - التحقيق وقت الإنشاء: المغسلة تغطي منطقة الاستلام والتسليم (`laundry_zones`)، `approved` و`is_open`، الحد الأدنى `min_order_amount`، العرض صالح ولم يتجاوز `usage_limit` والعميل ما استخدمهوش قبل كده (`offer_redemptions` + `offers.per_user_limit`) — كل ده داخل transaction مع `lockForUpdate`.
 > - `estimated_total` (وقت الطلب) و`final_total` (بعد وزن المغسلة) — الفرق يُسجل في `order_price_adjustments` بحالة وينتظر موافقة/تحصيل حسب السياسة.
@@ -69,10 +71,16 @@
 
 | جدول | أعمدة أساسية |
 |---|---|
-| `drivers` | user_id, vehicle_type, plate_number, license_expiry, availability (online/offline/busy), status |
-| `driver_documents` | driver_id, type (national_id/license/vehicle), file_url, status, reviewed_by |
-| `driver_assignments` | order_id, driver_id, leg (pickup/delivery), assigned_by (auto/manual), status, weight_kg, distance_km, rate_per_kg, rate_per_km, earned_amount |
-| `driver_locations` | driver_id, lat, lng, recorded_at — للتوزيع القريب (أو Redis geo) |
+| `drivers` | user_id (unique), vehicle_type (motorcycle|car|van), plate_number, availability (online|offline), status (pending|approved|suspended|rejected), last_lat (nullable), last_lng (nullable), last_seen_at (nullable), rating_avg, rating_count, softDeletes |
+| `driver_documents` | driver_id, type (national_id|license|vehicle_registration|insurance), file_path (private disk), status (pending|approved|rejected), reviewed_by (nullable), reviewed_at (nullable), expires_at (nullable), rejection_reason (nullable), UNIQUE(driver_id, type, is_current) |
+| `driver_job_offers` | order_id, driver_id, leg (pickup|delivery), status (sent|accepted|rejected|expired), sent_at, responded_at (nullable), expires_at, UNIQUE(order_id, leg, driver_id) |
+| `driver_assignments` | order_id, driver_id, leg (pickup|delivery), status (assigned|en_route|arrived|completed|cancelled|rejected|expired), is_active (nullable, 1 للتعيين الفعّال), assigned_by (auto|manual), assigned_by_user_id (nullable), offer_id (nullable), assigned_at, started_at (nullable), arrived_at (nullable), completed_at (nullable), cancelled_at (nullable), cancelled_by_role (nullable), cancel_reason (nullable), driver_compensable (nullable, للإلغاءات من العميل بعد قبول السائق), fee_snapshot (pickup_fee أو delivery_fee حسب الـ leg), extra_fee_snapshot, rate_per_kg (من settings مع override بالمنطقة لاحقاً), rate_per_km (من settings مع override بالمنطقة لاحقاً), distance_km (مسافة الرحلة نفسها، تحسب مرة وتتعاد استخدامها عند reassign), distance_source (google|haversine_fallback), weight_kg (nullable, يُنسخ وقت الإنجاز من order_pickups أو مجموع actual_weight_kg), earned_amount (nullable), earned_calculated_at (nullable), UNIQUE(order_id, leg, is_active) |
+| `driver_locations` | driver_id, driver_assignment_id (nullable), lat (decimal 10,7), lng (decimal 10,7), recorded_at — التاريخي يُكتب فقط وقت مهمة نشطة بفاصل 30-60 ثانية، retention 7 أيام، حذف دوري بـ scheduled command، INDEX(driver_id, recorded_at) |
+
+> `drivers.busy` محسوبة من وجود assignment نشط، مش يدوية. السائق يختار `online|offline` بس، وما يقدرش يروح `online` إلا لو `status = approved` وكل المستندات المطلوبة `approved` وغير منتهية.
+> `driver_documents.file_path` على private disk — signed URL تُولّد وقت الطلب فقط.
+> للبحث عن أقرب سائق: bounding box على `drivers(last_lat, last_lng)` ثم haversine على النتيجة القليلة — Hostinger shared كافي بهذا الأسلوب (الاحتفاظ بالموقع الحالي فقط + التاريخي throttled).
+> افتراض التوزيع: broadcast لأقرب N سائق متاحين في المنطقة، وأول من يقبل ياخدها (atomic update). مع cron على shared، انتهاء العروض بيتعالج بـ scheduled command كل دقيقة.
 
 ## Billing & Commissions
 

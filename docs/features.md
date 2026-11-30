@@ -82,8 +82,8 @@
 |---|---|---|---|
 | F-60 | Email OTP (Brevo) | ⬜ | |
 | F-61 | Push notifications (FCM) | ⬜ | |
-| F-62 | Queue workers (Supervisor) | ⬜ | VPS + Redis |
+| F-62 | Queue workers (cron) | ⬜ | Hostinger shared — database queue أو Redis + cron |
 | F-63 | Audit logs | ⬜ | |
-| F-64 | Backup DB | ⬜ | mysqldump cron على VPS |
+| F-64 | Backup DB | ⬜ | mysqldump cron على Hostinger shared |
 | F-65 | ZATCA e-invoicing | ⏸️ | Phase لاحقة |
-| F-66 | Realtime order tracking | ⬜ | Laravel Reverb |
+| F-66 | Realtime order tracking | ⬜ | polling أو Pusher/Ably SaaS (Reverb غير مدعوم على shared) |

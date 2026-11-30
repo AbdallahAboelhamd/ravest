@@ -43,7 +43,7 @@ app/
 ## بيئة التطوير
 
 - `php artisan serve` للتطوير المحلي
-- SQLite محلياً — MySQL 8 على VPS
+- SQLite محلياً — MySQL على Hostinger shared
 - `php artisan db:seed` للبيانات التجريبية
 - الاختبارات: PHPUnit 12 + Pest (موجود في skeleton)
 
