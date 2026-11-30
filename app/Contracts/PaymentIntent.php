@@ -2,7 +2,7 @@
 
 namespace App\Contracts;
 
-/** Returned by PaymentService::initiateCharge/chargeAdjustment. */
+/** Returned by PaymentService::initiateCharge. */
 final readonly class PaymentIntent
 {
     public function __construct(
