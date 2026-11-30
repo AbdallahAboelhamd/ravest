@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Catalog\Models\ServiceZone;
 
 class Address extends Model
 {
@@ -29,6 +30,8 @@ class Address extends Model
         return $this->belongsTo(User::class);
     }
 
-    // serviceZone() relation added by Agent Codex when service_zones table lands
-    // (addresses.service_zone_id column is added via their alter migration).
+    public function serviceZone(): BelongsTo
+    {
+        return $this->belongsTo(ServiceZone::class);
+    }
 }

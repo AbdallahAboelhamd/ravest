@@ -1,0 +1,49 @@
+<?php
+
+namespace Modules\Logistics\Models;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Logistics\Database\Factories\DriverDocumentFactory;
+use Modules\Logistics\Enums\DriverDocumentType;
+
+class DriverDocument extends Model
+{
+    /** @use HasFactory<DriverDocumentFactory> */
+    use HasFactory;
+
+    use SoftDeletes;
+
+    protected $fillable = [
+        'driver_id', 'type', 'status', 'reviewed_by', 'reviewed_at', 'expires_at',
+        'rejection_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'type' => DriverDocumentType::class,
+            'reviewed_at' => 'datetime',
+            'expires_at' => 'datetime',
+            'is_current' => 'boolean',
+        ];
+    }
+
+    protected static function newFactory(): DriverDocumentFactory
+    {
+        return DriverDocumentFactory::new();
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Driver::class);
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+}
