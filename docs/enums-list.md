@@ -46,7 +46,7 @@
 | Enum | Values | الوصف |
 |---|---|---|
 | `PaymentStatus` | `pending`, `paid`, `failed` | حالة الدفع (payments table) |
-| `PaymentType` | `charge`, `adjustment`, `refund`, `partial_refund` | نوع الدفع |
+| `PaymentType` | `charge`, `refund` | نوع الدفع — **cash model v0.2**: رسوم المنصة فقط |
 | `CommissionType` | `percent`, `fixed` | نوع العمولة |
 | `CommissionScope` | `global`, `laundry`, `category` | نطاق العمولة (platform غُيّر لـ global) |
 | `PayoutStatus` | `pending`, `processing`, `paid`, `failed`, `cancelled` | حالة السحب |
