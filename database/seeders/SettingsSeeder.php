@@ -21,9 +21,7 @@ class SettingsSeeder extends Seeder
             'driver.trip_fee' => ['value' => 5, 'type' => 'number', 'unit' => 'SAR', 'group' => 'driver', 'min' => 0, 'max' => 500, 'is_public' => false],
             // commission (suspended under cash model — kept for future % model)
             'commission.default' => ['value' => 15, 'type' => 'percent', 'unit' => 'percent', 'group' => 'commission', 'is_public' => false],
-            // driver
-            'driver.rate_per_kg' => ['value' => 2.0, 'type' => 'number', 'unit' => 'SAR', 'group' => 'driver', 'min' => 0, 'max' => 100, 'is_public' => false],
-            'driver.rate_per_km' => ['value' => 1.5, 'type' => 'number', 'unit' => 'SAR', 'group' => 'driver', 'min' => 0, 'max' => 100, 'is_public' => false],
+            // driver (cash model — flat trip fee per leg; rate_per_kg/km removed)
             'driver.cancel_compensation' => ['value' => 0, 'type' => 'number', 'unit' => 'SAR', 'group' => 'driver', 'min' => 0, 'max' => 1000, 'is_public' => false],
             'driver.offer_expiry_minutes' => ['value' => 2, 'type' => 'number', 'unit' => 'minutes', 'group' => 'driver', 'min' => 1, 'max' => 60, 'is_public' => false],
             // payout
