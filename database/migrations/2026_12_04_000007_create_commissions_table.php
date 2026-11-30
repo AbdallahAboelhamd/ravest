@@ -11,6 +11,9 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Cash model v0.2 (docs/module-contracts.md §0.2): the platform earns a
+        // fixed admin-set platform fee, so this table is currently UNUSED. It
+        // stays for future %-based commission schemes (pending client decision).
         Schema::create('commissions', function (Blueprint $table) {
             $table->id();
             $table->string('scope');

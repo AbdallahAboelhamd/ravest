@@ -16,16 +16,21 @@ return new class extends Migration
             $table->foreignId('order_id')->unique()->constrained()->restrictOnDelete();
             $table->string('status');
             $table->timestamp('settled_at')->nullable();
-            $table->decimal('laundry_gross', 10, 2);
-            $table->decimal('commission_rate_snapshot', 5, 2);
-            $table->string('commission_type_snapshot');
-            $table->decimal('platform_commission', 10, 2);
-            $table->decimal('laundry_net', 10, 2);
-            $table->decimal('driver_pickup_earned', 10, 2);
-            $table->decimal('driver_delivery_earned', 10, 2);
+            // Cash model v0.2 (docs/module-contracts.md §0.2): this is a cash-flow
+            // record, not a wallet-distribution ledger. Order money is physical
+            // cash; the platform's only income from an order is the online
+            // platform fee. Milestone columns fill in as confirmations arrive.
+            $table->decimal('platform_fee_collected', 10, 2)->nullable();
+            $table->decimal('cash_amount_due', 10, 2)->nullable();
+            $table->decimal('cash_collected', 10, 2)->nullable();
+            $table->decimal('cash_handed_to_laundry', 10, 2)->nullable();
+            $table->decimal('laundry_price', 10, 2)->nullable();
+            $table->decimal('pickup_trip_fee_paid', 10, 2)->nullable();
+            $table->decimal('delivery_trip_fee_paid', 10, 2)->nullable();
             $table->decimal('points_discount_borne_by_platform', 10, 2)->default(0);
-            // May be negative (points discount borne by the platform) — report, never clamp.
-            $table->decimal('platform_net', 10, 2);
+            // = platform_fee_collected. May go negative when the platform bears a
+            // points discount — report, never clamp.
+            $table->decimal('platform_net', 10, 2)->nullable();
             $table->timestamps();
         });
     }

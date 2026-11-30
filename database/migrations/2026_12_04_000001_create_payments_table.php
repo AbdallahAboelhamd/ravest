@@ -11,6 +11,9 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Cash model v0.2 (docs/module-contracts.md §0.2): payments cover the
+        // platform fee ONLY (type = charge | refund). Order amounts are physical
+        // cash and never flow through this table.
         Schema::create('payments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('order_id')->nullable()->constrained()->restrictOnDelete();
