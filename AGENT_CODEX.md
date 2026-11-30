@@ -33,6 +33,7 @@ Plus `alter addresses (+service_zone_id)` migration.
 
 ### Phase 1 — Migrations + Models + Factories (batches `2026_12_02_*` + `2026_12_03_*`)
 - 25 migrations per `docs/migration-order.md` (groups A + B). Order: catalog tables → orders tables → drivers → `order_pickups/deliveries` LAST (they FK `driver_assignments`).
+- **Cash model v0.2 columns** (see `module-contracts.md §0.2` + `04-database-schema.md`): `orders` gets `platform_fee`, `cash_amount_due`, `platform_fee_paid_at`; `payment_status` = `pending|paid|refunded` (platform fee ONLY). `order_pickups` gets `cash_collected_amount`, `cash_collected_at`, `cash_handed_to_laundry_at`. `driver_assignments` gets `trip_fee_snapshot`, `trip_fee_paid_at`, `trip_fee_confirmed_at` (drop `rate_per_kg`/`rate_per_km`/`earned_amount` weight-distance formula — keep `distance_km`/`distance_source` for dispatch/ETA).
 - `alter_addresses_add_service_zone_id` after `service_zones` exists.
 - Models + casts + factories for all 25 tables. `is_active`/`is_current` = `1` or `NULL` only with UNIQUE.
 - Seeders: `CategoriesSeeder`, `GarmentTypesSeeder`, `ServiceZonesSeeder` (Hail).
@@ -44,22 +45,22 @@ Plus `alter addresses (+service_zone_id)` migration.
 ### Phase 3 — Order State Machine + Order Creation + Payment listeners
 - `OrderStateMachine`: `lockForUpdate` on order row, transition table + actor check, `order_status_history` (`actor_user_id`+`actor_role`), timestamps, `OrderStatusChanged` after commit. Exceptions: `InvalidOrderTransition` (422), `OrderCancellationNotAllowed` (409).
 - Customer cancel ONLY in `pending_payment|created|awaiting_laundry_accept|laundry_accepted|awaiting_pickup_driver` — forbidden from `pickup_in_transit`.
-- `POST /customer/orders`: `(customer_id, idempotency_key)` unique; validations (zone coverage both addresses, laundry approved+open, min_order, offer `lockForUpdate` + `per_user_limit`); `OrderPricingService::quote`; create `pending_payment`; `OrderPlaced`; after commit `PaymentService::initiateCharge` (Fake until C).
+- `POST /customer/orders`: `(customer_id, idempotency_key)` unique; validations (zone coverage both addresses, laundry approved+open, min_order, offer `lockForUpdate` + `per_user_limit`); `OrderPricingService::quote` → **cash invoice** (laundry price + both trip fees = `cash_amount_due`); snapshot `platform_fee` from `platform.fee` setting; create `pending_payment`; `OrderPlaced`; after commit `PaymentService::initiateCharge` charges the **platform fee only** (Fake until C).
 - `order_number` = `CL-{id}` post-insert in same transaction.
-- Cron: expire `pending_payment` after `payment.pending_expiry_minutes`.
-- Sync listeners: `PaymentConfirmed` → `created`→`awaiting_laundry_accept`; `PaymentFailed` → `cancelled` (system); `RefundIssued` → `payment_status`; `OrderCancelled` → release `offer_redemptions` + restore `offers.used_count`.
-- `recalculateFromActuals` (called by your LaundryOps): recompute totals; `orders.final_total/total` updated only on `PriceAdjustmentDecided`.
+- Cron: expire `pending_payment` after `payment.pending_expiry_minutes` (fee unpaid → cancel, refund if needed).
+- Sync listeners: `PaymentConfirmed` → `created`→`awaiting_laundry_accept` (fires when PLATFORM FEE paid); `PaymentFailed` → `cancelled` (system); `RefundIssued` → `payment_status` (fee refund only); `OrderCancelled` → release `offer_redemptions` + restore `offers.used_count`.
+- `recalculateFromActuals` (called by your LaundryOps): recompute totals → `order_price_adjustments` for AUDIT/reporting only — **price diffs settle in CASH between customer and laundry, NO payment rows, NO online charge/refund**. `orders.final_total/total` updated only on `PriceAdjustmentDecided` (for reporting).
 
 ### Phase 4 — Dispatch + Driver ops + Laundry ops
 - `driver_job_offers`: `UNIQUE(order_id, leg, driver_id)`, `expires_at` per setting, expired swept by scheduled command. Dispatch: nearest N available, first accept wins (atomic update).
-- `driver_assignments`: `assigned_by(auto|manual)`, `offer_id` nullable, snapshots (`fee_snapshot`, `extra_fee_snapshot`, `rate_per_kg/km` from settings), `distance_km`+`distance_source` via `DistanceProvider` computed ONCE, reused on reassign. Statuses: `assigned→en_route→arrived→completed` + `cancelled|rejected|expired` with cancel fields + `driver_compensable`.
+- `driver_assignments`: `assigned_by(auto|manual)`, `offer_id` nullable, `trip_fee_snapshot` from `driver.trip_fee` setting, `distance_km`+`distance_source` via `DistanceProvider` computed ONCE, reused on reassign. Statuses: `assigned→en_route→arrived→completed` + `cancelled|rejected|expired` with cancel fields + `driver_compensable`.
 - `driver_locations`: only during active assignment, 30-60s throttle, `decimal(10,7)`, 7-day retention cleanup; `drivers.last_lat/lng/last_seen_at` on every ping; nearest search = bounding box + haversine.
 - Availability: `online|offline` only; `busy` computed; `online` requires approved + valid documents.
-- Pickup: `pickup_code` (encrypted on orders, `code_attempts`+lockout) → `pickup_in_transit` → `order_pickups` (weight/photos) → `handed_to_laundry_at` → laundry confirms (`laundry_received_at/by`) → `picked_up`.
-- Delivery: `out_for_delivery` → `delivered` via `delivery_code`/signature.
-- Laundry cycle: `laundry_cycles` stages don't change `orders.status` (only via state machine). Actuals → `recalculateFromActuals` → `order_price_adjustments` (auto_approve per `price_adjustment.auto_approve_threshold_percent`) → `PriceAdjustmentDecided`.
-- `DriverEarningsCalculator`: `weight_kg×rate_per_kg + distance_km×rate_per_km + fee_snapshot + extra_fee_snapshot`, round once half-up — snapshots only.
-- Reassign (admin): cancel old (`is_active=NULL`, `cancel_reason=reassigned`), reuse `distance_km`.
+- Pickup: `pickup_code` (encrypted on orders, `code_attempts`+lockout) → driver confirms **cash received from customer** (`order_pickups.cash_collected_amount/at` = `cash_amount_due`) → `pickup_in_transit` → `order_pickups` (weight/photos) → `handed_to_laundry_at` → laundry confirms receipt of laundry price (`laundry_received_at/by`, `cash_handed_to_laundry_at`) → `picked_up`. Laundry pays pickup-leg trip fee in cash → driver confirms (`trip_fee_paid_at`/`trip_fee_confirmed_at` on assignment).
+- Delivery: `out_for_delivery` → `delivered` via `delivery_code`/signature. Laundry pays delivery-leg trip fee in cash to whichever driver takes it → `trip_fee_paid_at`/`trip_fee_confirmed_at`.
+- Laundry cycle: `laundry_cycles` stages don't change `orders.status` (only via state machine). Actuals → `recalculateFromActuals` → `order_price_adjustments` (auto_approve per `price_adjustment.auto_approve_threshold_percent`, for records only).
+- `DriverEarningsCalculator`: returns `trip_fee_snapshot` (flat cash fee per leg) — NO weight×rate/distance×rate formula.
+- Reassign (admin): cancel old (`is_active=NULL`, `cancel_reason=reassigned`), reuse `distance_km`; trip fee snapshot carries to new assignment for that leg.
 
 ### Phase 5 — Tests + Delivery
 - Feature tests: order creation validations, cancel rules + race, every transition pair, pricing quote, offer limits, zone resolution, offer accept race, assignment UNIQUE on reassign, code lockout, earnings from snapshots, distance fallback.
