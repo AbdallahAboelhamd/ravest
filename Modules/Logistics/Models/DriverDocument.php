@@ -18,8 +18,8 @@ class DriverDocument extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'driver_id', 'type', 'status', 'reviewed_by', 'reviewed_at', 'expires_at',
-        'rejection_reason',
+        'driver_id', 'type', 'file_path', 'status', 'reviewed_by', 'reviewed_at', 'expires_at',
+        'rejection_reason', 'is_current',
     ];
 
     protected function casts(): array

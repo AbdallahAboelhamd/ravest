@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Admin\Http\Controllers\AuditLogController;
 use Modules\Admin\Http\Controllers\ComplaintAdminController;
 use Modules\Admin\Http\Controllers\ContentController;
+use Modules\Admin\Http\Controllers\DriverAdminController;
 use Modules\Admin\Http\Controllers\PayoutAdminController;
 use Modules\Admin\Http\Controllers\ReportController;
 use Modules\Admin\Http\Controllers\SettingAdminController;
@@ -39,6 +40,22 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->name('admin.settings.index');
     Route::middleware('can:settings.edit')->patch('admin/settings/{key}', [SettingAdminController::class, 'update'])
         ->name('admin.settings.update');
+
+    // Drivers + document review.
+    Route::middleware('can:drivers.view')->group(function (): void {
+        Route::get('admin/drivers', [DriverAdminController::class, 'index'])->name('admin.drivers.index');
+        Route::get('admin/drivers/{driver}', [DriverAdminController::class, 'show'])->name('admin.drivers.show');
+        Route::get('admin/driver-documents/{document}/file', [DriverAdminController::class, 'documentFile'])
+            ->name('admin.driver-documents.file');
+    });
+    Route::middleware('can:drivers.approve')->group(function (): void {
+        Route::post('admin/driver-documents/{document}/approve', [DriverAdminController::class, 'approveDocument'])
+            ->name('admin.driver-documents.approve');
+        Route::post('admin/driver-documents/{document}/reject', [DriverAdminController::class, 'rejectDocument'])
+            ->name('admin.driver-documents.reject');
+    });
+    Route::middleware('can:drivers.manage')->patch('admin/drivers/{driver}/status', [DriverAdminController::class, 'updateStatus'])
+        ->name('admin.drivers.status');
 
     // Audit log viewer.
     Route::middleware('can:audit.view')->get('admin/audit-logs', [AuditLogController::class, 'index'])

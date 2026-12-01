@@ -235,6 +235,32 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 
 ---
 
+## 5.5 Driver / Logistics — `Modules/Logistics`
+
+كلها `auth:sanctum` + دور `driver` (ما عدا reassign للأدمن).
+
+| Method | Endpoint | الوظيفة |
+|---|---|---|
+| GET | `/driver/jobs` | عروض المهام المعلقة (`sent` + غير منتهية) |
+| POST | `/driver/jobs/{offer}/accept` | قبول عرض → assignment |
+| POST | `/driver/jobs/{offer}/reject` | رفض عرض |
+| PUT | `/driver/availability` | online/offline — يتطلب كل المستندات required معتمدة |
+| POST | `/driver/location` | {lat,lng} — throttled 30s، يتطلب assignment نشط |
+| PATCH | `/driver/assignments/{assignment}/status` | en_route/arrived |
+| POST | `/driver/assignments/{assignment}/pickup` | {pickup_code, cash_collected} — كود العميل + كاش مستلم |
+| POST | `/driver/assignments/{assignment}/handover` | تسليم الكاش للمغسلة |
+| POST | `/driver/assignments/{assignment}/deliver` | تأكيد التسليم |
+| POST | `/driver/assignments/{assignment}/trip-fee-confirmation` | تأكيد استلام trip_fee كاش |
+| GET | `/driver/documents` | مستندات السائق (paginated) |
+| POST | `/driver/documents` | رفع مستند — multipart: `type` (national_id\|license\|vehicle_registration\|insurance) + `file` (pdf/jpg/png ≤5MB) + `expires_at?` → `pending` |
+| DELETE | `/driver/documents/{document}` | حذف مستند `pending`/`rejected` بس (الملف يُحذف من التخزين) |
+| POST | `/admin/orders/{order}/reassign` | إعادة تعيين طلب (admin) |
+
+- إعادة رفع نفس `type` يحوّل السابق `is_current=0` (supersede) — history محفوظ.
+- `file_path` لا يُرجع في الـ resource — الأدمن يحمّل عبر `/admin/driver-documents/{id}/file`.
+
+---
+
 ## 6. Admin Panel — `Modules/Admin` (Phase 5)
 
 كل endpoints تحته `auth:sanctum` + صلاحية spatie (guard `web`). الأخطاء: `403` بدون صلاحية · `409` انتقال حالة غير صالح.
@@ -255,6 +281,11 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | PATCH | `/admin/complaints/{complaint}/resolve` | `complaints.manage` | `{resolution, liability, refund_amount?}` — استرداد > 0 يشغّل سلسلة refund→reverse كاملة |
 | PATCH | `/admin/complaints/{complaint}/reject` | `complaints.manage` | `{resolution}` — بدون حركة مال |
 | GET | `/admin/reports/daily` | `reports.view` | من daily_stats — `?date=` أو `?from=&to=`، `?scope=platform|laundry|zone|all` |
+| GET | `/admin/drivers` (+`/{driver}`) | `drivers.view` | قائمة/عرض السائقين + مستنداتهم الحالية |
+| PATCH | `/admin/drivers/{driver}/status` | `drivers.manage` | `pending\|approved\|suspended\|rejected` → audit |
+| GET | `/admin/driver-documents/{document}/file` | `drivers.view` | تحميل ملف المستند (stream) |
+| POST | `/admin/driver-documents/{document}/approve` | `drivers.approve` | اعتماد مستند pending → audit (409 لو مش pending) |
+| POST | `/admin/driver-documents/{document}/reject` | `drivers.approve` | `{reason}` إلزامي → audit |
 
 ### `GET /config` — عام (بدون auth)
 يرجّع إعدادات `is_public` فقط: `{ "data": { "platform.fee": 3, ... } }` — الإعدادات الداخلية (`driver.trip_fee`، `payout.*`) لا تُسرَّب أبداً.

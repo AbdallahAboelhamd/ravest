@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Logistics\Http\Controllers\DriverController;
+use Modules\Logistics\Http\Controllers\DriverDocumentController;
 
 Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
     Route::get('driver/jobs', [DriverController::class, 'jobs'])->name('driver.jobs.index');
@@ -14,6 +15,9 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
     Route::post('driver/assignments/{assignment}/handover', [DriverController::class, 'handover'])->name('driver.assignments.handover');
     Route::post('driver/assignments/{assignment}/deliver', [DriverController::class, 'deliver'])->name('driver.assignments.deliver');
     Route::post('driver/assignments/{assignment}/trip-fee-confirmation', [DriverController::class, 'confirmTripFee'])->name('driver.assignments.trip-fee-confirmation');
+    Route::get('driver/documents', [DriverDocumentController::class, 'index'])->name('driver.documents.index');
+    Route::post('driver/documents', [DriverDocumentController::class, 'store'])->name('driver.documents.store');
+    Route::delete('driver/documents/{document}', [DriverDocumentController::class, 'destroy'])->name('driver.documents.destroy');
 
     Route::post('admin/orders/{order}/reassign', [DriverController::class, 'reassign'])->name('admin.orders.reassign');
 });
