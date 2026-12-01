@@ -36,9 +36,11 @@ return [
     ],
 
     'fcm' => [
-        // Push notifications — secret in .env only. Empty = push disabled,
-        // in-app rows still written (SendFcmNotification skips).
-        'server_key' => env('FCM_SERVER_KEY', ''),
+        // FCM HTTP v1 — service-account JSON path (storage/app is gitignored)
+        // or inline JSON via env for hosts without disk access. Empty = push
+        // disabled, in-app rows still written.
+        'credentials_path' => env('FCM_CREDENTIALS_PATH', ''),
+        'credentials_json' => env('FCM_CREDENTIALS_JSON', ''),
     ],
 
 ];
