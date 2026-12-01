@@ -1,0 +1,116 @@
+<?php
+
+namespace Modules\Logistics\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Storage;
+use Modules\Logistics\Enums\DriverAssignmentStatus;
+use Modules\Logistics\Http\Requests\AdminReassignDriverRequest;
+use Modules\Logistics\Http\Requests\DriverAssignmentStatusRequest;
+use Modules\Logistics\Http\Requests\DriverDeliveryRequest;
+use Modules\Logistics\Http\Requests\DriverJobsIndexRequest;
+use Modules\Logistics\Http\Requests\DriverLocationRequest;
+use Modules\Logistics\Http\Requests\DriverOfferDecisionRequest;
+use Modules\Logistics\Http\Requests\DriverPickupHandoverRequest;
+use Modules\Logistics\Http\Requests\DriverPickupRequest;
+use Modules\Logistics\Http\Requests\DriverTripFeeConfirmationRequest;
+use Modules\Logistics\Http\Requests\UpdateDriverAvailabilityRequest;
+use Modules\Logistics\Http\Resources\DriverAssignmentResource;
+use Modules\Logistics\Http\Resources\DriverJobOfferResource;
+use Modules\Logistics\Http\Resources\DriverLocationResource;
+use Modules\Logistics\Http\Resources\OrderDeliveryResource;
+use Modules\Logistics\Http\Resources\OrderPickupResource;
+use Modules\Logistics\Models\Driver;
+use Modules\Logistics\Models\DriverAssignment;
+use Modules\Logistics\Models\DriverJobOffer;
+use Modules\Logistics\Services\DispatchService;
+use Modules\Logistics\Services\DriverOperationsService;
+use Modules\Orders\Models\Order;
+
+class DriverController extends Controller
+{
+    public function jobs(DriverJobsIndexRequest $request): AnonymousResourceCollection
+    {
+        $driver = Driver::query()->where('user_id', $request->user()->id)->firstOrFail();
+
+        return DriverJobOfferResource::collection($driver->jobOffers()->where('status', 'sent')->where('expires_at', '>', now())->with(['order.laundry'])->latest('sent_at')->paginate($request->validated('per_page', 30)));
+    }
+
+    public function acceptOffer(DriverOfferDecisionRequest $request, DriverJobOffer $offer, DispatchService $dispatch): DriverAssignmentResource
+    {
+        return new DriverAssignmentResource($dispatch->accept($offer->id, $request->user()->id));
+    }
+
+    public function rejectOffer(DriverOfferDecisionRequest $request, DriverJobOffer $offer, DriverOperationsService $operations): DriverJobOfferResource
+    {
+        return new DriverJobOfferResource($operations->rejectOffer($offer, $request->user()->id));
+    }
+
+    public function availability(UpdateDriverAvailabilityRequest $request, DriverOperationsService $operations): array
+    {
+        $driver = $operations->setAvailability($request->user()->id, $request->validated('availability'));
+
+        return ['data' => ['availability' => $driver->availability]];
+    }
+
+    public function location(DriverLocationRequest $request, DriverOperationsService $operations): DriverLocationResource
+    {
+        $validated = $request->validated();
+
+        return new DriverLocationResource($operations->ping($request->user()->id, (string) $validated['lat'], (string) $validated['lng']));
+    }
+
+    public function assignmentStatus(DriverAssignmentStatusRequest $request, DriverAssignment $assignment, DriverOperationsService $operations): DriverAssignmentResource
+    {
+        return new DriverAssignmentResource($operations->advanceAssignment($assignment, DriverAssignmentStatus::from($request->validated('status')), $request->user()->id));
+    }
+
+    public function pickup(DriverPickupRequest $request, DriverAssignment $assignment, DriverOperationsService $operations): OrderPickupResource
+    {
+        return new OrderPickupResource($operations->collectCashAndVerifyPickup($assignment, $request->user()->id, $request->validated('code')));
+    }
+
+    public function handover(DriverPickupHandoverRequest $request, DriverAssignment $assignment, DriverOperationsService $operations): OrderPickupResource
+    {
+        $validated = $request->validated();
+        if (isset($validated['photos'])) {
+            $photoPaths = [];
+            foreach ($validated['photos'] as $photo) {
+                $path = Storage::disk('local')->putFile('driver-pickups', $photo);
+                abort_if($path === false, 500, 'Unable to store a pickup photo.');
+                $photoPaths[] = $path;
+            }
+            $validated['photos'] = $photoPaths;
+        }
+
+        return new OrderPickupResource($operations->handPickupToLaundry($assignment, $request->user()->id, $validated));
+    }
+
+    public function deliver(DriverDeliveryRequest $request, DriverAssignment $assignment, DriverOperationsService $operations): OrderDeliveryResource
+    {
+        $validated = $request->validated();
+        $signaturePath = isset($validated['signature'])
+            ? Storage::disk('local')->putFile('driver-deliveries', $validated['signature'])
+            : null;
+        abort_if($signaturePath === false, 500, 'Unable to store the delivery signature.');
+
+        return new OrderDeliveryResource($operations->deliver($assignment, $request->user()->id, (string) ($validated['code'] ?? ''), $signaturePath));
+    }
+
+    public function confirmTripFee(DriverTripFeeConfirmationRequest $request, DriverAssignment $assignment, DriverOperationsService $operations): DriverAssignmentResource
+    {
+        $this->authorize('operate', $assignment);
+
+        return new DriverAssignmentResource($operations->confirmTripFeeReceived($assignment, $request->user()->id));
+    }
+
+    public function reassign(AdminReassignDriverRequest $request, Order $order, DispatchService $dispatch): DriverAssignmentResource
+    {
+        $this->authorize('drivers.reassign');
+        $assignment = DriverAssignment::query()->where('order_id', $order->id)->findOrFail($request->validated('assignment_id'));
+        $driver = Driver::query()->findOrFail($request->validated('driver_id'));
+
+        return new DriverAssignmentResource($dispatch->reassign($assignment, $driver, $request->user()->id));
+    }
+}

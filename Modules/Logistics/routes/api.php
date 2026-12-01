@@ -1,0 +1,19 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Logistics\Http\Controllers\DriverController;
+
+Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
+    Route::get('driver/jobs', [DriverController::class, 'jobs'])->name('driver.jobs.index');
+    Route::post('driver/jobs/{offer}/accept', [DriverController::class, 'acceptOffer'])->name('driver.jobs.accept');
+    Route::post('driver/jobs/{offer}/reject', [DriverController::class, 'rejectOffer'])->name('driver.jobs.reject');
+    Route::put('driver/availability', [DriverController::class, 'availability'])->name('driver.availability');
+    Route::post('driver/location', [DriverController::class, 'location'])->middleware('throttle:30,1')->name('driver.location');
+    Route::patch('driver/assignments/{assignment}/status', [DriverController::class, 'assignmentStatus'])->name('driver.assignments.status');
+    Route::post('driver/assignments/{assignment}/pickup', [DriverController::class, 'pickup'])->name('driver.assignments.pickup');
+    Route::post('driver/assignments/{assignment}/handover', [DriverController::class, 'handover'])->name('driver.assignments.handover');
+    Route::post('driver/assignments/{assignment}/deliver', [DriverController::class, 'deliver'])->name('driver.assignments.deliver');
+    Route::post('driver/assignments/{assignment}/trip-fee-confirmation', [DriverController::class, 'confirmTripFee'])->name('driver.assignments.trip-fee-confirmation');
+
+    Route::post('admin/orders/{order}/reassign', [DriverController::class, 'reassign'])->name('admin.orders.reassign');
+});

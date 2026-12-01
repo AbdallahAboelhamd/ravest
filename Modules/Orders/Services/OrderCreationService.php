@@ -176,6 +176,8 @@ class OrderCreationService
                 'payment_expires_at' => now()->addMinutes(Settings::int('payment.pending_expiry_minutes', 15)),
                 'idempotency_key' => $idempotencyKey, 'notes' => $data['notes'] ?? null,
             ]);
+            $order->pickup_code = (string) random_int(100000, 999999);
+            $order->delivery_code = (string) random_int(100000, 999999);
             $order->save();
             $order->order_number = 'CL-'.$order->id;
             $order->save();
