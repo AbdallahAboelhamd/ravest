@@ -39,6 +39,7 @@
 - Models + factories for all — under `Modules/<Name>/` structure, NOT `app/Models`.
 
 ### Phase 2 — Payments + Webhooks (platform fee ONLY)
+- **Gateway decision: Apple Pay** (client, 2026-12-01) — processed via a PSP (Moyasar/Tap/HyperPay — all support Apple Pay). PSP not yet chosen: build `PaymentGateway` + `FakeGateway` now; the real PSP implementation = new class + `.env` config later. 🔴 Pre-launch check (owner): confirm chosen PSP works on Hostinger shared (webhooks + server-side calls).
 - `PaymentGateway` interface + `FakeGateway`. Keys in `.env` ONLY — never `settings`.
 - `PaymentService`: `initiateCharge` charges **`orders.platform_fee` only** (NOT the order total — rest is cash), `refund` (queued → `RefundIssued`, platform-fee refunds only). `chargeAdjustment` was REMOVED from the contract — price diffs are cash between customer and laundry.
 - Webhook: verify → dedupe via `payment_webhook_events` → emit `PaymentConfirmed`/`PaymentFailed`/`RefundIssued` (primitive payloads). `PaymentConfirmed` fires when the PLATFORM FEE is paid → order leaves `pending_payment`.

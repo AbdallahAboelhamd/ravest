@@ -29,7 +29,7 @@
 
 | # | السؤال | الحالة |
 |---|---|---|
-| 1 | **بوابة الدفع** | ⏳ العميل لسه بيقرر — Moyasar/Tap/HyperPay |
+| 1 | **بوابة الدفع** | ✅ **Apple Pay** (قرار العميل 2026-12-01) — ملاحظة: Apple Pay مش بوابة بحد ذاتها، محتاج PSP بيدعمه (Moyasar/Tap/HyperPay كلهم بيدعموه) + Apple Developer merchant ID + domain verification. 🔴 **critical pre-launch**: تأكيد إن الـ PSP المختار شغال على Hostinger shared (webhooks + server-side API calls) |
 | 6 | **Realtime** | ✅ **polling أو Pusher/Ably SaaS** (Reverb غير مدعوم على shared) + FCM fallback |
 | 7 | **ZATCA e-invoicing** | مؤجل — Phase لاحقة على الأغلب |
 | 8 | **تخزين الملفات** | مؤجل — S3 خارجي مفضّل (صور هوية/مستندات) |

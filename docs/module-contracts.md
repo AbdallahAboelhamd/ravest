@@ -289,7 +289,7 @@ interface PaymentService
 }
 ```
 
-### 5.3 `PaymentGateway` — داخلي لـ C (بوابة الدفع غير محسومة)
+### 5.3 `PaymentGateway` — داخلي لـ C (البوابة = Apple Pay عبر PSP — يتحدد قبل الإطلاق)
 ```php
 interface PaymentGateway
 {
@@ -519,7 +519,7 @@ arch('لا float للمبالغ')->expect('Modules')->not->toUse('floatval');
 | D-7 | أولوية `CommissionResolver` | (laundry+category) ← laundry ← category ← global | C |
 | D-8 | محفظة المنصة (`owner_type = platform`) تُنشأ في seeder | نعم | C |
 | D-9 | تحويل الأرباح لقابلة للسحب فور الاكتمال (`payout.hold_hours = 0`) | كما في العقد المقترح | C |
-| D-10 | **بوابة الدفع** غير محسومة | `FakeGateway` حالياً | C |
+| D-10 | **بوابة الدفع** = Apple Pay (عبر PSP — Moyasar/Tap/HyperPay) — 🔴 يتأكد قبل الإطلاق إن الـ PSP شغال على Hostinger shared | `FakeGateway` حالياً | C |
 
 ---
 
