@@ -7,12 +7,12 @@
 
 | # | Feature | الحالة | ملاحظات |
 |---|---|---|---|
-| F-01 | تسجيل بالإيميل + OTP | ⬜ | Brevo — الكود يتبعت إيميل |
-| F-02 | تسجيل دخول + Sanctum token | ⬜ | |
-| F-03 | FCM token registration | ⬜ | يتسجل مع signup/login |
-| F-04 | إدارة الملف الشخصي | ⬜ | |
-| F-05 | إدارة العناوين | ⬜ | home/work/other + default |
-| F-06 | اللغة ar/en | ⬜ | RTL + Accept-Language |
+| F-01 | تسجيل بالإيميل + OTP | ✅ | Brevo — الكود يتبعت إيميل — Modules/Identity |
+| F-02 | تسجيل دخول + Sanctum token | ✅ | email+password — rate limited |
+| F-03 | FCM token registration | ✅ | يتسجل مع signup/login — /auth/devices upsert |
+| F-04 | إدارة الملف الشخصي | ✅ | GET/PATCH /auth/me |
+| F-05 | إدارة العناوين | ✅ | home/work/other + default — /addresses CRUD + Policy |
+| F-06 | اللغة ar/en | ✅ | locale field + Accept-Language — RTL في التطبيق |
 
 ## Customer App
 
