@@ -116,6 +116,29 @@ ServiceZone: `{ city, district, center_lat, center_lng, radius_km, pickup_fee, d
 | Method | Endpoint | Auth | الوظيفة |
 |---|---|---|---|
 | POST | `/customer/orders` | ✅ customer | إنشاء طلب |
+| GET | `/customer/orders` | ✅ customer | قائمة طلبات العميل (paginated) |
+| GET | `/customer/orders/{order}` | ✅ customer | تفاصيل طلب + `status_history` |
+| GET | `/customer/orders/{order}/tracking` | ✅ customer | تتبع حي: timeline + السائق/current location |
+
+### `GET /customer/orders/{order}/tracking`
+```json
+{
+  "data": {
+    "id": 1, "order_number": "...", "status": "out_for_delivery",
+    "payment_status": "paid", "is_terminal": false,
+    "laundry": { "id": 1, "name": "..." },
+    "active_leg": {
+      "leg": "delivery", "status": "en_route",
+      "driver": { "name": "..." },
+      "location": { "lat": 27.5, "lng": 41.7, "recorded_at": "..." }
+    },
+    "timeline": [{ "from_status": "...", "to_status": "...", "actor_role": "...", "note": null, "created_at": "..." }]
+  }
+}
+```
+- `active_leg` = null لو مفيش assignment شغال (`en_route`/`arrived`).
+- **`location` يظهر بس لما الطلب `pickup_in_transit` أو `out_for_delivery`** — خصوصية السائق: مفيش موقع قبل التعيين أو بعد الاكتمال.
+- `is_terminal` = true عند `delivered|cancelled|returned` — التطبيق يوقف الـ polling.
 
 ### `POST /customer/orders` — cash model v0.2
 ```json

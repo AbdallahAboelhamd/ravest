@@ -3,12 +3,49 @@
 namespace Modules\Orders\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Orders\Http\Requests\StoreOrderRequest;
 use Modules\Orders\Http\Resources\OrderResource;
+use Modules\Orders\Http\Resources\OrderTrackingResource;
+use Modules\Orders\Models\Order;
 use Modules\Orders\Services\OrderCreationService;
 
-class CustomerOrderController
+class CustomerOrderController extends Controller
 {
+    public function index(): AnonymousResourceCollection
+    {
+        $orders = Order::query()
+            ->where('customer_id', request()->user()->id)
+            ->with('laundry:id,name_ar')
+            ->latest('id')
+            ->paginate(15);
+
+        return OrderResource::collection($orders);
+    }
+
+    public function show(Order $order): OrderResource
+    {
+        $this->authorize('view', $order);
+
+        return new OrderResource(
+            $order->load(['items', 'extras', 'statusHistory', 'laundry:id,name_ar']),
+        );
+    }
+
+    public function tracking(Order $order): OrderTrackingResource
+    {
+        $this->authorize('view', $order);
+
+        return new OrderTrackingResource(
+            $order->load([
+                'laundry:id,name_ar',
+                'statusHistory',
+                'assignments.driver.user:id,name',
+                'assignments.locations' => fn ($q) => $q->latest('recorded_at')->limit(1),
+            ]),
+        );
+    }
+
     public function store(StoreOrderRequest $request, OrderCreationService $orders): JsonResponse
     {
         $result = $orders->create((int) $request->user()->id, (string) $request->idempotencyKey(), $request->validated());

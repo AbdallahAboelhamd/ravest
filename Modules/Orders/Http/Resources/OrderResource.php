@@ -21,6 +21,7 @@ class OrderResource extends JsonResource
             'delivery_address' => $this->delivery_address_snapshot,
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'extras' => $this->whenLoaded('extras'),
+            'status_history' => OrderStatusHistoryResource::collection($this->whenLoaded('statusHistory')),
             'totals' => [
                 'items_subtotal' => $this->items_subtotal,
                 'extras_total' => $this->extras_total,

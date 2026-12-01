@@ -8,4 +8,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])
     ->name('customer.orders.')
     ->group(function (): void {
         Route::post('/', [CustomerOrderController::class, 'store'])->name('store');
+        Route::get('/', [CustomerOrderController::class, 'index'])->name('index');
+        Route::get('/{order}', [CustomerOrderController::class, 'show'])->name('show');
+        Route::get('/{order}/tracking', [CustomerOrderController::class, 'tracking'])->name('tracking');
     });
