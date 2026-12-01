@@ -6,8 +6,10 @@ use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoApiTransport;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Brevo Transactional Email API — HTTPS, no IP whitelist required.
+        Mail::extend('brevo', fn () => new BrevoApiTransport(config('services.brevo.key')));
+
         // Factory discovery for module models: Modules/<Name>/Models/<X>
         // -> Modules/<Name>/Database/Factories/<X>Factory, and the reverse
         // mapping so factories resolve their model across module namespaces.

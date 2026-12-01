@@ -43,4 +43,10 @@ return [
         'credentials_json' => env('FCM_CREDENTIALS_JSON', ''),
     ],
 
+    'brevo' => [
+        // Brevo Transactional Email API (HTTPS) — no IP whitelist needed,
+        // unlike the SMTP relay. MAIL_MAILER=brevo to activate.
+        'key' => env('BREVO_API_KEY'),
+    ],
+
 ];
