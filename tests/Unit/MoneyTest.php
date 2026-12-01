@@ -40,4 +40,32 @@ class MoneyTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         Money::of('abc');
     }
+
+    public function test_bcmath_precision_avoids_float_traps(): void
+    {
+        // 0.1 + 0.2 = 0.30000000000000004 in float — must be exact here.
+        $this->assertSame('0.30', Money::of('0.1')->add(Money::of('0.2'))->toString());
+        $this->assertSame('0.30', Money::of(0.1 + 0.2)->toString());
+    }
+
+    public function test_negative_zero_normalizes_to_zero(): void
+    {
+        $this->assertSame('0.00', Money::of('-0.001')->toString());
+        $this->assertSame('0.00', Money::of('-0.004')->toString());
+        $this->assertSame('-0.01', Money::of('-0.005')->toString());
+    }
+
+    public function test_percent_rounds_half_up(): void
+    {
+        $this->assertSame('15.00', Money::of('99.99')->percent('15')->toString());
+        $this->assertSame('0.00', Money::of('1.00')->percent('0')->toString());
+    }
+
+    public function test_is_immutable(): void
+    {
+        $a = Money::of('5.00');
+        $a->add(Money::of('5.00'));
+
+        $this->assertSame('5.00', $a->toString());
+    }
 }
