@@ -4,7 +4,6 @@ namespace Tests\Feature\Billing;
 
 use App\Enums\RefundReason;
 use App\Support\Money;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Modules\Billing\Enums\PaymentStatus;
@@ -18,12 +17,9 @@ use Modules\Orders\Database\Factories\OrderFactory;
 use Modules\Orders\Enums\OrderPaymentStatus;
 use Modules\Orders\Models\Order;
 use RuntimeException;
-use Tests\TestCase;
 
-class PaymentServiceTest extends TestCase
+class PaymentServiceTest extends BillingTestCase
 {
-    use RefreshDatabase;
-
     public function test_initiate_charge_creates_paid_platform_fee_payment(): void
     {
         Event::fake([PaymentConfirmed::class]);
