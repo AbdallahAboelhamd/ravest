@@ -2,7 +2,6 @@
 
 namespace Modules\Engagement\Models;
 
-use Modules\Orders\Models\Order;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Billing\Models\Payment;
 use Modules\Engagement\Database\Factories\ComplaintFactory;
 use Modules\Engagement\Enums\ComplaintStatus;
+use Modules\Orders\Models\Order;
 
 #[Fillable([
     'user_id',

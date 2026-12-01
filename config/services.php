@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'fcm' => [
+        // Push notifications — secret in .env only. Empty = push disabled,
+        // in-app rows still written (SendFcmNotification skips).
+        'server_key' => env('FCM_SERVER_KEY', ''),
+    ],
+
 ];

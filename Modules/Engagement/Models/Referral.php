@@ -2,7 +2,6 @@
 
 namespace Modules\Engagement\Models;
 
-use Modules\Orders\Models\Order;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Engagement\Database\Factories\ReferralFactory;
 use Modules\Engagement\Enums\ReferralStatus;
+use Modules\Orders\Models\Order;
 
 #[Fillable([
     'referrer_id',
