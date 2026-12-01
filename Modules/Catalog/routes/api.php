@@ -1,0 +1,97 @@
+<?php
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+use Modules\Catalog\Http\Controllers\AdminLaundryController;
+use Modules\Catalog\Http\Controllers\AdminServiceZoneController;
+use Modules\Catalog\Http\Controllers\CustomerCatalogController;
+use Modules\Catalog\Http\Controllers\LaundryExtraController;
+use Modules\Catalog\Http\Controllers\LaundryOfferController;
+use Modules\Catalog\Http\Controllers\LaundryProfileController;
+use Modules\Catalog\Http\Controllers\LaundryServiceController;
+use Modules\Catalog\Http\Controllers\LaundryServicePriceController;
+use Modules\Catalog\Http\Controllers\LaundryStaffController;
+use Modules\Catalog\Models\Laundry;
+use Modules\Catalog\Models\LaundryExtra;
+use Modules\Catalog\Models\LaundryStaff;
+use Modules\Catalog\Models\Offer;
+use Modules\Catalog\Models\Service;
+use Modules\Catalog\Models\ServicePrice;
+use Modules\Catalog\Models\ServiceZone;
+use Modules\Catalog\Policies\LaundryExtraPolicy;
+use Modules\Catalog\Policies\LaundryPolicy;
+use Modules\Catalog\Policies\LaundryStaffPolicy;
+use Modules\Catalog\Policies\OfferPolicy;
+use Modules\Catalog\Policies\ServicePolicy;
+use Modules\Catalog\Policies\ServicePricePolicy;
+use Modules\Catalog\Policies\ServiceZonePolicy;
+
+Gate::policy(Laundry::class, LaundryPolicy::class);
+Gate::policy(Service::class, ServicePolicy::class);
+Gate::policy(ServicePrice::class, ServicePricePolicy::class);
+Gate::policy(LaundryExtra::class, LaundryExtraPolicy::class);
+Gate::policy(Offer::class, OfferPolicy::class);
+Gate::policy(ServiceZone::class, ServiceZonePolicy::class);
+Gate::policy(LaundryStaff::class, LaundryStaffPolicy::class);
+
+Relation::morphMap([
+    'laundry' => Laundry::class,
+    'service' => Service::class,
+    'service_price' => ServicePrice::class,
+    'laundry_extra' => LaundryExtra::class,
+    'offer' => Offer::class,
+    'service_zone' => ServiceZone::class,
+    'laundry_staff' => LaundryStaff::class,
+]);
+
+RateLimiter::for('catalog-public', function (Request $request): Limit {
+    return Limit::perMinute(60)->by($request->ip() ?? 'unknown');
+});
+
+Route::middleware('throttle:catalog-public')->prefix('customer')->group(function (): void {
+    Route::get('categories', [CustomerCatalogController::class, 'categories'])->name('customer.categories.index');
+    Route::get('laundries', [CustomerCatalogController::class, 'laundries'])->name('customer.laundries.index');
+    Route::get('laundries/{laundry}', [CustomerCatalogController::class, 'show'])->name('customer.laundries.show');
+});
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('laundry/profile', [LaundryProfileController::class, 'show'])->name('laundry.profile.show');
+    Route::patch('laundry/profile', [LaundryProfileController::class, 'update'])->name('laundry.profile.update');
+
+    Route::apiResource('laundry/services', LaundryServiceController::class)
+        ->parameters(['services' => 'service'])
+        ->except(['create', 'edit']);
+
+    Route::get('laundry/services/{service}/prices', [LaundryServicePriceController::class, 'index'])->name('laundry.services.prices.index');
+    Route::post('laundry/services/{service}/prices', [LaundryServicePriceController::class, 'store'])->name('laundry.services.prices.store');
+    Route::patch('laundry/services/{service}/prices/{servicePrice}', [LaundryServicePriceController::class, 'update'])->name('laundry.services.prices.update');
+    Route::delete('laundry/services/{service}/prices/{servicePrice}', [LaundryServicePriceController::class, 'destroy'])->name('laundry.services.prices.destroy');
+
+    Route::get('laundry/extras', [LaundryExtraController::class, 'index'])->name('laundry.extras.index');
+    Route::post('laundry/extras', [LaundryExtraController::class, 'store'])->name('laundry.extras.store');
+    Route::patch('laundry/extras/{extra}', [LaundryExtraController::class, 'update'])->name('laundry.extras.update');
+    Route::delete('laundry/extras/{extra}', [LaundryExtraController::class, 'destroy'])->name('laundry.extras.destroy');
+
+    Route::get('laundry/offers', [LaundryOfferController::class, 'index'])->name('laundry.offers.index');
+    Route::post('laundry/offers', [LaundryOfferController::class, 'store'])->name('laundry.offers.store');
+    Route::patch('laundry/offers/{offer}', [LaundryOfferController::class, 'update'])->name('laundry.offers.update');
+    Route::delete('laundry/offers/{offer}', [LaundryOfferController::class, 'destroy'])->name('laundry.offers.destroy');
+
+    Route::get('laundry/staff', [LaundryStaffController::class, 'index'])->name('laundry.staff.index');
+    Route::post('laundry/staff', [LaundryStaffController::class, 'store'])->name('laundry.staff.store');
+    Route::patch('laundry/staff/{staff}', [LaundryStaffController::class, 'update'])->name('laundry.staff.update');
+    Route::delete('laundry/staff/{staff}', [LaundryStaffController::class, 'destroy'])->name('laundry.staff.destroy');
+
+    Route::middleware('can:laundries.view')->get('admin/laundries', [AdminLaundryController::class, 'index'])->name('admin.laundries.index');
+    Route::patch('admin/laundries/{laundry}/approve', [AdminLaundryController::class, 'approve'])->name('admin.laundries.approve');
+    Route::patch('admin/laundries/{laundry}/reject', [AdminLaundryController::class, 'reject'])->name('admin.laundries.reject');
+
+    Route::apiResource('admin/zones', AdminServiceZoneController::class)
+        ->parameters(['zones' => 'zone'])
+        ->only(['index', 'store', 'update', 'destroy']);
+    Route::patch('admin/zones/{zone}/delivery-fees', [AdminServiceZoneController::class, 'updateFees'])->name('admin.delivery-fees.update');
+});

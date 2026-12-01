@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Modules\Catalog\Database\Factories\LaundryFactory;
+use Modules\Catalog\Database\Factories\ServiceFactory;
+use Modules\Catalog\Events\LaundryApproved;
+use Modules\Catalog\Models\LaundryStaff;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class CatalogApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $connection = $this->app['db']->connection();
+        if ($connection->getDriverName() === 'sqlite') {
+            $pdo = $connection->getPdo();
+            $pdo->sqliteCreateFunction('RADIANS', 'deg2rad');
+            $pdo->sqliteCreateFunction('SIN', 'sin');
+            $pdo->sqliteCreateFunction('COS', 'cos');
+            $pdo->sqliteCreateFunction('SQRT', 'sqrt');
+            $pdo->sqliteCreateFunction('POWER', 'pow');
+            $pdo->sqliteCreateFunction('ASIN', 'asin');
+        }
+    }
+
+    public function test_customer_laundry_browse_sorts_by_distance_and_hides_owner_id(): void
+    {
+        $far = LaundryFactory::new()->create(['status' => 'approved', 'lat' => '27.7000000', 'lng' => '41.7000000']);
+        $near = LaundryFactory::new()->create(['status' => 'approved', 'lat' => '27.5001000', 'lng' => '41.5001000']);
+        LaundryFactory::new()->create(['status' => 'pending', 'lat' => '27.5000000', 'lng' => '41.5000000']);
+
+        $response = $this->getJson('/api/v1/customer/laundries?lat=27.5000000&lng=41.5000000');
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.id', $near->id)
+            ->assertJsonPath('data.1.id', $far->id)
+            ->assertJsonMissingPath('data.0.owner_id');
+    }
+
+    public function test_laundry_owner_cannot_create_a_service_price_for_another_laundry(): void
+    {
+        $owner = $this->userWithRole(UserRole::LaundryOwner);
+        $firstLaundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+        $secondLaundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+        $service = ServiceFactory::new()->create(['laundry_id' => $firstLaundry->id, 'unit' => 'kg']);
+
+        $response = $this->actingAs($owner)->postJson("/api/v1/laundry/services/{$service->id}/prices", [
+            'laundry_id' => $secondLaundry->id,
+            'garment_type_id' => null,
+            'price' => '12.50',
+        ]);
+
+        $response->assertUnprocessable();
+        $this->assertDatabaseCount('service_prices', 0);
+    }
+
+    public function test_customer_cannot_update_a_laundry_service(): void
+    {
+        $laundry = LaundryFactory::new()->create();
+        $service = ServiceFactory::new()->create(['laundry_id' => $laundry->id]);
+        $customer = $this->userWithRole(UserRole::Customer);
+
+        $response = $this->actingAs($customer)->patchJson("/api/v1/laundry/services/{$service->id}", ['name_en' => 'Changed']);
+
+        $response->assertForbidden();
+        $this->assertDatabaseHas('services', ['id' => $service->id, 'name_en' => $service->name_en]);
+    }
+
+    public function test_laundry_staff_without_staff_manage_cannot_change_staff_permissions(): void
+    {
+        $owner = $this->userWithRole(UserRole::LaundryOwner);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+        $staffUser = $this->userWithRole(UserRole::LaundryStaff);
+        $staff = LaundryStaff::factory()->create([
+            'laundry_id' => $laundry->id,
+            'user_id' => $staffUser->id,
+            'permissions' => ['services.manage'],
+        ]);
+
+        $response = $this->actingAs($staffUser)->patchJson("/api/v1/laundry/staff/{$staff->id}", [
+            'permissions' => null,
+        ]);
+
+        $response->assertForbidden();
+        $this->assertDatabaseHas('laundry_staff', [
+            'id' => $staff->id,
+            'permissions' => json_encode(['services.manage']),
+        ]);
+    }
+
+    public function test_admin_zone_management_requires_zones_manage_permission(): void
+    {
+        $customer = $this->userWithRole(UserRole::Customer);
+
+        $this->actingAs($customer)->getJson('/api/v1/admin/zones')->assertForbidden();
+    }
+
+    public function test_duplicate_null_garment_type_prices_are_rejected_for_kg_services(): void
+    {
+        $owner = $this->userWithRole(UserRole::LaundryOwner);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+        $service = ServiceFactory::new()->create(['laundry_id' => $laundry->id, 'unit' => 'kg']);
+        $this->actingAs($owner)->postJson("/api/v1/laundry/services/{$service->id}/prices", [
+            'laundry_id' => $laundry->id,
+            'garment_type_id' => null,
+            'price' => '12.50',
+        ])->assertCreated();
+
+        $response = $this->postJson("/api/v1/laundry/services/{$service->id}/prices", [
+            'laundry_id' => $laundry->id,
+            'garment_type_id' => null,
+            'price' => '15.00',
+        ]);
+
+        $response->assertUnprocessable();
+        $this->assertDatabaseCount('service_prices', 1);
+    }
+
+    public function test_approval_requires_permission_and_records_the_approved_event(): void
+    {
+        $laundry = LaundryFactory::new()->create(['status' => 'pending']);
+        $user = $this->userWithPermission(UserRole::AdminStaff, 'laundries.approve');
+        Event::fake([LaundryApproved::class]);
+
+        $response = $this->actingAs($user)->patchJson("/api/v1/admin/laundries/{$laundry->id}/approve");
+
+        $response->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->assertDatabaseHas('laundries', ['id' => $laundry->id, 'status' => 'approved']);
+        $this->assertDatabaseHas('audit_logs', ['subject_type' => 'laundry', 'subject_id' => $laundry->id, 'action' => 'laundry.approved']);
+        Event::assertDispatched(LaundryApproved::class, fn (LaundryApproved $event): bool => $event->laundryId === $laundry->id);
+    }
+
+    private function userWithRole(UserRole $role): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate($role->value, 'web'));
+
+        return $user;
+    }
+
+    private function userWithPermission(UserRole $role, string $permission): User
+    {
+        $user = $this->userWithRole($role);
+        $spatiePermission = Permission::findOrCreate($permission, 'web');
+        $user->givePermissionTo($spatiePermission);
+
+        return $user;
+    }
+}
