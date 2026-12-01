@@ -3,7 +3,7 @@
 namespace App\Contracts;
 
 use App\Enums\OrderStatus;
-use App\Models\Order;
+use Modules\Orders\Models\Order;
 use App\Support\Actor;
 
 interface OrderStateMachine
