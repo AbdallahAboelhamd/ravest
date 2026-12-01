@@ -7,6 +7,8 @@ use App\Support\Money;
 use App\Support\PricingInput;
 use App\Support\PricingResult;
 use App\Support\Settings;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Modules\Catalog\Models\LaundryExtra;
 use Modules\Catalog\Models\Offer;
 use Modules\Orders\Models\Order;
@@ -77,16 +79,48 @@ class CatalogOrderPricingService implements OrderPricingService
 
     public function recordActuals(int $orderId, array $actuals): void
     {
-        $order = Order::query()->findOrFail($orderId);
+        if ($actuals === []) {
+            throw ValidationException::withMessages(['actuals' => 'At least one actual quantity or weight is required.']);
+        }
 
         foreach ($actuals as $actual) {
-            $order->items()
-                ->whereKey($actual['order_item_id'] ?? 0)
-                ->update([
-                    'actual_quantity' => $actual['actual_quantity'] ?? null,
-                    'actual_weight_kg' => $actual['actual_weight_kg'] ?? null,
-                ]);
+            if (! is_array($actual)) {
+                throw ValidationException::withMessages(['actuals' => 'Each actual must be an object.']);
+            }
         }
+
+        DB::transaction(function () use ($orderId, $actuals): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+            $seenItemIds = [];
+
+            foreach ($actuals as $actual) {
+                $itemId = (int) ($actual['order_item_id'] ?? 0);
+                if ($itemId < 1 || in_array($itemId, $seenItemIds, true)) {
+                    throw ValidationException::withMessages(['actuals' => 'Each order item must be supplied once.']);
+                }
+                $seenItemIds[] = $itemId;
+                $item = $order->items()->lockForUpdate()->find($itemId);
+                if ($item === null) {
+                    throw ValidationException::withMessages(['actuals' => 'Every actual must belong to this order.']);
+                }
+
+                $hasQuantity = array_key_exists('actual_quantity', $actual) && $actual['actual_quantity'] !== null;
+                $hasWeight = array_key_exists('actual_weight_kg', $actual) && $actual['actual_weight_kg'] !== null;
+                if ($hasQuantity === $hasWeight) {
+                    throw ValidationException::withMessages(['actuals' => 'Supply exactly one actual quantity or actual weight per item.']);
+                }
+                if (($item->unit === 'kg') !== $hasWeight) {
+                    throw ValidationException::withMessages(['actuals' => 'Weight actuals are required for kilogram services; quantity actuals are required for piece services.']);
+                }
+
+                $value = (string) ($hasWeight ? $actual['actual_weight_kg'] : $actual['actual_quantity']);
+                if (! preg_match('/^\d{1,5}(\.\d{1,3})?$/', $value) || bccomp($value, '0', 3) <= 0) {
+                    throw ValidationException::withMessages(['actuals' => 'Actual quantity and weight must be positive values with at most three decimal places.']);
+                }
+
+                $item->update($hasWeight ? ['actual_weight_kg' => $value] : ['actual_quantity' => $value]);
+            }
+        });
     }
 
     public function recalculateFromActuals(int $orderId): PricingResult
@@ -98,7 +132,9 @@ class CatalogOrderPricingService implements OrderPricingService
         $extraLines = [];
 
         foreach ($order->items as $item) {
-            $quantity = (string) ($item->actual_quantity ?? $item->quantity);
+            $quantity = (string) ($item->unit === 'kg'
+                ? ($item->actual_weight_kg ?? $item->actual_quantity ?? $item->quantity)
+                : ($item->actual_quantity ?? $item->quantity));
             $lineTotal = Money::of((string) $item->unit_price)->mul($quantity);
             $itemsSubtotal = $itemsSubtotal->add($lineTotal);
             $itemLines[] = [

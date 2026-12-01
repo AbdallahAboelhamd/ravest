@@ -9,8 +9,10 @@ use App\Models\User;
 use App\Support\Actor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Modules\Catalog\Models\Laundry;
 use Modules\Catalog\Models\LaundryStaff;
 use Modules\Orders\Events\OrderCancelled;
+use Modules\Orders\Events\OrderCompleted;
 use Modules\Orders\Events\OrderStatusChanged;
 use Modules\Orders\Exceptions\InvalidOrderTransition;
 use Modules\Orders\Exceptions\OrderCancellationNotAllowed;
@@ -77,6 +79,9 @@ class OrderStateMachineService implements OrderStateMachine
             if ($to === OrderStatus::Cancelled) {
                 Event::dispatch(new OrderCancelled($order->id, $from->value, $actor->role->value, $note ?? 'cancelled'));
             }
+            if ($to === OrderStatus::Delivered) {
+                Event::dispatch(new OrderCompleted($order->id));
+            }
 
             return $order->refresh();
         });
@@ -124,7 +129,11 @@ class OrderStateMachineService implements OrderStateMachine
     private function isLaundryStaffForOrder(int $userId, int $laundryId): bool
     {
         $staff = LaundryStaff::query()->where('laundry_id', $laundryId)->where('user_id', $userId)->first();
+        if ($staff !== null && ($staff->permissions === null || in_array('orders.manage', $staff->permissions, true))) {
+            return true;
+        }
 
-        return $staff !== null && ($staff->permissions === null || in_array('orders.manage', $staff->permissions, true));
+        return Laundry::query()->whereKey($laundryId)->where('owner_id', $userId)->exists()
+            && User::query()->whereKey($userId)->first()?->hasRole('laundry_owner', 'web') === true;
     }
 }

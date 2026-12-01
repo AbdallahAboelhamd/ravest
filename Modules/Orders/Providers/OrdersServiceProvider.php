@@ -9,7 +9,9 @@ use Illuminate\Support\ServiceProvider;
 use Modules\Billing\Events\PaymentConfirmed;
 use Modules\Billing\Events\PaymentFailed;
 use Modules\Billing\Events\RefundIssued;
+use Modules\LaundryOps\Events\PriceAdjustmentDecided;
 use Modules\Orders\Events\OrderCancelled;
+use Modules\Orders\Listeners\ApplyPriceAdjustmentDecision;
 use Modules\Orders\Listeners\PaymentConfirmedListener;
 use Modules\Orders\Listeners\PaymentFailedListener;
 use Modules\Orders\Listeners\RefundIssuedListener;
@@ -32,5 +34,6 @@ class OrdersServiceProvider extends ServiceProvider
         Event::listen(PaymentFailed::class, PaymentFailedListener::class);
         Event::listen(RefundIssued::class, RefundIssuedListener::class);
         Event::listen(OrderCancelled::class, ReleaseOfferOnOrderCancelled::class);
+        Event::listen(PriceAdjustmentDecided::class, ApplyPriceAdjustmentDecision::class);
     }
 }

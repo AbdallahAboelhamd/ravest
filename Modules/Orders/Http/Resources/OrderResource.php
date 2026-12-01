@@ -14,6 +14,8 @@ class OrderResource extends JsonResource
             'order_number' => $this->order_number,
             'status' => $this->status->value,
             'payment_status' => $this->payment_status->value,
+            'pickup_code' => $this->pickup_code,
+            'delivery_code' => $this->delivery_code,
             'laundry_id' => $this->laundry_id,
             'pickup_address' => $this->pickup_address_snapshot,
             'delivery_address' => $this->delivery_address_snapshot,

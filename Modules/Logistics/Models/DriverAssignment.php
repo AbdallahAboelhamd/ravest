@@ -19,7 +19,7 @@ class DriverAssignment extends Model
     use HasFactory;
 
     protected $fillable = [
-        'order_id', 'driver_id', 'leg', 'status', 'assigned_by', 'assigned_by_user_id', 'offer_id',
+        'order_id', 'driver_id', 'leg', 'status', 'is_active', 'assigned_by', 'assigned_by_user_id', 'offer_id',
         'assigned_at', 'started_at', 'arrived_at', 'completed_at', 'cancelled_at', 'cancelled_by_role',
         'cancel_reason', 'driver_compensable', 'trip_fee_snapshot', 'trip_fee_paid_at', 'trip_fee_confirmed_at',
         'distance_km', 'distance_source', 'weight_kg', 'earned_calculated_at',
