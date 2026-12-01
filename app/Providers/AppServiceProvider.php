@@ -20,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Auto-discover module service providers: Modules/<Name>/Providers/<Name>ServiceProvider.php
         foreach (glob(base_path('Modules/*/Providers/*ServiceProvider.php')) ?: [] as $file) {
-            $fqcn = 'Modules\\'.basename(dirname(dirname($file))).'\\Providers\\'.class_basename($file, '.php');
+            $fqcn = 'Modules\\'.basename(dirname(dirname($file))).'\\Providers\\'.basename($file, '.php');
             if (class_exists($fqcn)) {
                 $this->app->register($fqcn);
             }
