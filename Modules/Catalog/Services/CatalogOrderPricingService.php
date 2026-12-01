@@ -75,6 +75,20 @@ class CatalogOrderPricingService implements OrderPricingService
         return new PricingResult($itemsSubtotal, $extrasTotal, $pickupFee, $deliveryFee, $extraFee, $offerDiscount, Money::zero(), $vat, $total, ['items' => $itemLines, 'extras' => $extraLines]);
     }
 
+    public function recordActuals(int $orderId, array $actuals): void
+    {
+        $order = Order::query()->findOrFail($orderId);
+
+        foreach ($actuals as $actual) {
+            $order->items()
+                ->whereKey($actual['order_item_id'] ?? 0)
+                ->update([
+                    'actual_quantity' => $actual['actual_quantity'] ?? null,
+                    'actual_weight_kg' => $actual['actual_weight_kg'] ?? null,
+                ]);
+        }
+    }
+
     public function recalculateFromActuals(int $orderId): PricingResult
     {
         $order = Order::query()->with(['items', 'extras'])->findOrFail($orderId);

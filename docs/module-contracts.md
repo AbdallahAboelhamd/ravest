@@ -265,6 +265,11 @@ interface OrderPricingService
     /** حساب لقطة السعر وقت الطلب (estimated). دالة نقية، لا تكتب في DB. */
     public function quote(PricingInput $input): PricingResult;
 
+    /** تسجيل الكمية/الوزن الفعلي المُرسَل من B (LaundryOps). المنفِّذ يملك الكتابة في
+     *  order_items.actual_* — المتصلون لا يكتبون في order_items أبداً. */
+    public function recordActuals(int $orderId, array $actuals): void;
+    // $actuals: array<int, array{order_item_id: int, actual_quantity?: float|string|null, actual_weight_kg?: float|string|null}>
+
     /** إعادة الحساب بعد تسجيل الكمية/الوزن الفعلي (يستدعيه B). لا يكتب في orders؛ A يحدّثها عند PriceAdjustmentDecided. */
     public function recalculateFromActuals(int $orderId): PricingResult;
 }
@@ -420,7 +425,7 @@ Phase 0: `NullZoneResolver` بيرجع `null`.
 `laundry accepts` (B endpoint → `OrderStateMachine`) ← تلقائي `awaiting_pickup_driver` ← B يبدأ dispatch (broadcast لأقرب N سائق، أول قبول يفوز بـ atomic update) ← `DriverAssigned` ← السائق يؤكد الاستلام بالكود ← `pickup_in_transit` ← المغسلة تؤكد ← `picked_up`.
 
 **ج) الغسيل والسعر النهائي**
-المغسلة تسجّل الفعلي ← B يستدعي `recalculateFromActuals` ← B ينشئ `order_price_adjustments`: أقل ← `auto_approved` (استرداد)، أعلى ≤ `price_adjustment.auto_approve_threshold_percent` ← `auto_approved` (يتحصّل الفرق)، أعلى من كده ← `pending_customer` (ينتظر العميل) ← `PriceAdjustmentDecided`.
+المغسلة تسجّل الفعلي ← B يستدعي `OrderPricingService::recordActuals` (يكتب `order_items.actual_*` في جهة A) ثم `recalculateFromActuals` ← B ينشئ `order_price_adjustments`: أقل ← `auto_approved` (استرداد)، أعلى ≤ `price_adjustment.auto_approve_threshold_percent` ← `auto_approved` (يتحصّل الفرق)، أعلى من كده ← `pending_customer` (ينتظر العميل) ← `PriceAdjustmentDecided`.
 
 **د) التوصيل والتسوية**
 `ready` ← `awaiting_delivery_driver` ← dispatch ← `out_for_delivery` ← `delivered` (كود/توقيع) ← `OrderCompleted` ← C: `SettlementService::settle` ← قيود المحافظ (`available_at` = الآن + `payout.hold_hours`).
