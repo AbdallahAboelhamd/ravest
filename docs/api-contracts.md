@@ -1,0 +1,181 @@
+# API Contracts — مرجع الـ endpoints
+
+> كل الـ endpoints تحت `/api/v1`. المصادقة: `Authorization: Bearer {sanctum_token}` ما عداEndpoints العامة والـ webhooks.
+> الأخطاء: `422` validation · `401` unauthenticated · `403` forbidden · `404` not found · `429` rate limited.
+> الاستجابات المغلّفة بـ `data` salvo error payloads from Form Requests.
+> آخر تحديث: 2026-12-01 — Phase 0→3 merged.
+
+---
+
+## 1. Auth & Identity — `Modules/Identity`
+
+| Method | Endpoint | Auth | الوظيفة |
+|---|---|---|---|
+| POST | `/auth/otp/send` | — | يبعت كود OTP إيميل |
+| POST | `/auth/register` | — | تسجيل عميل جديد |
+| POST | `/auth/login` | — | دخول → Sanctum token |
+| POST | `/auth/password/forgot` | — | OTP استعادة بباسورد |
+| POST | `/auth/password/reset` | — | تنفيذ الاستعادة |
+| POST | `/auth/logout` | ✅ | إبطال التوكن الحالي |
+| GET/PATCH | `/auth/me` | ✅ | الملف الشخصي |
+| POST/DELETE | `/auth/devices` | ✅ | تسجيل/حذف FCM token |
+| GET/POST | `/addresses` | ✅ | قائمة/إنشاء عناوين |
+| PATCH/DELETE | `/addresses/{address}` | ✅ | تعديل/حذف (مالك فقط) |
+
+### `POST /auth/otp/send`
+```json
+{ "email": "user@example.com", "purpose": "register|password_reset" }
+```
+Rate limit: 3 محاولات / 15 دقيقة لكل email+IP.
+
+### `POST /auth/register`
+```json
+{
+  "name": "...", "email": "...", "password": "...", "password_confirmation": "...",
+  "phone": "...", "locale": "ar|en", "otp_code": "123456"
+}
+```
+→ `201 { data: { user, token, token_type: "Bearer", message } }`
+
+### `POST /auth/login`
+```json
+{ "email": "...", "password": "...", "device_name": "..." }
+```
+→ `{ data: { user, token, token_type } }` — 5 محاولات/دقيقة.
+
+### `POST /auth/password/forgot` → `{ email }`
+### `POST /auth/password/reset` → `{ email, otp_code, password, password_confirmation }`
+
+### `PATCH /auth/me`
+`{ name?, phone?, locale?, avatar? }` (some/nullable)
+
+### `POST /auth/devices`
+`{ fcm_token, platform: android|ios, device_id? }` — upsert على `(user_id, device_id)`.
+
+### Addresses — `POST /addresses`
+```json
+{
+  "label": "home|work|other", "line1": "...", "line2": "...",
+  "city": "...", "district": "...", "lat": 24.7, "lng": 46.7,
+  "is_default": false, "service_zone_id": 1
+}
+```
+`district` مطلوب (NOT NULL). `is_default=true` يلغي الافتراضي السابق تلقائياً.
+
+---
+
+## 2. Catalog — `Modules/Catalog`
+
+### Customer (public, rate-limited 60/min)
+
+| Method | Endpoint | الوظيفة |
+|---|---|---|
+| GET | `/customer/laundries` | تصفح المغاسل — geo-sort |
+| GET | `/customer/laundries/{laundry}` | تفاصيل مغسلة |
+| GET | `/customer/categories` | التصنيفات |
+
+`GET /customer/laundries` query params:
+`q` بحث · `category_id` · `lat`+`lng` (يفعّلان المسافة) · `radius_km` · `open_now` · `per_page`
+
+`LaundryResource` fields: `id, name_ar, name_en, slug, logo, phone, email, address_line, lat, lng, working_hours, is_open, status, rating_avg, rating_count, distance_km, services, extras, offers, service_zones`
+
+### Laundry Panel (auth + laundry staff)
+
+| Method | Endpoint | الوظيفة |
+|---|---|---|
+| GET/PATCH | `/laundry/profile` | بيانات المغسلة + `is_open` toggle |
+| CRUD | `/laundry/services` | خدمات المغسلة |
+| CRUD | `/laundry/services/{service}/prices` | مصفوفة الأسعار (service × garment_type) |
+| CRUD | `/laundry/extras` | الإضافات |
+| CRUD | `/laundry/offers` | العروض |
+| CRUD | `/laundry/staff` | الموظفين + permissions |
+
+Common fields:
+- Service: `{ category_id, name_ar, name_en, unit, min_order_amount, sort_order, is_active }`
+- ServicePrice: `{ laundry_id, garment_type_id?, price, is_active }` — `garment_type_id` nullable للخدمات بالكيلو
+- Extra: `{ laundry_id, name_ar, name_en, price, pricing_unit, is_active }`
+- Offer: `{ laundry_id, name_ar, name_en, discount_type, value, code?, starts_at, ends_at, usage_limit?, per_user_limit?, is_active }`
+- Staff: `{ laundry_id, user_id, role, permissions }`
+
+### Admin (auth + admin role)
+
+| Method | Endpoint | الوظيفة |
+|---|---|---|
+| GET | `/admin/laundries` | قائمة المغاسل |
+| PATCH | `/admin/laundries/{laundry}/approve` | اعتماد |
+| PATCH | `/admin/laundries/{laundry}/reject` | رفض (`reason` اختياري) |
+| CRUD | `/admin/zones` | مناطق التوصيل |
+| PATCH | `/admin/zones/{zone}/delivery-fees` | رسوم الاستلام/التوصيل |
+
+ServiceZone: `{ city, district, center_lat, center_lng, radius_km, pickup_fee, delivery_fee, polygon?, is_active }`
+
+---
+
+## 3. Orders — `Modules/Orders`
+
+| Method | Endpoint | Auth | الوظيفة |
+|---|---|---|---|
+| POST | `/customer/orders` | ✅ customer | إنشاء طلب |
+
+### `POST /customer/orders` — cash model v0.2
+```json
+{
+  "laundry_id": 1,
+  "pickup_address_id": 5,
+  "delivery_address_id": 6,
+  "items": [{ "service_id": 10, "garment_type_id": 3, "quantity": 2 }],
+  "extras": [{ "extra_id": 7, "quantity": 1 }],
+  "offer_code": "SAVE10",
+  "pickup_scheduled_at": "2026-12-02T10:00:00+03:00",
+  "delivery_scheduled_at": null,
+  "is_urgent": false,
+  "contact_phone": "05...",
+  "notes": "..."
+}
+```
+- الأسعار تُحسب server-side — العميل **لا يرسل أسعاراً**.
+- `platform_fee` (رسوم المنصة) تُدفع أونلاين؛ الباقي `cash_amount_due` كاش للسائق.
+- العناوين يجب أن تكون مملوكة للعميل (نفس رد الـ validation للـ foreign/nonexistent IDs — لا IDOR disclosure).
+
+`OrderResource`:
+```json
+{
+  "id": 1, "order_number": "...", "status": "pending_payment|created|awaiting_laundry_accept|...",
+  "payment_status": "pending|paid|failed|refunded",
+  "laundry_id": 1,
+  "pickup_address": { "...snapshot..." }, "delivery_address": { "...snapshot..." },
+  "items": [{ "service_id, garment_type, quantity, unit_price, line_total" }],
+  "extras": [...],
+  "totals": {
+    "items_subtotal": "..", "extras_total": "..", "pickup_fee": "..",
+    "delivery_fee": "..", "extra_fee": "..", "offer_discount": "..",
+    "vat_amount": "..", "cash_amount_due": "..", "platform_fee": ".."
+  },
+  "created_at": "..."
+}
+```
+
+---
+
+## 4. Billing — `Modules/Billing`
+
+| Method | Endpoint | Auth | الوظيفة |
+|---|---|---|---|
+| POST | `/webhooks/payments/{gateway}` | — (signature) | webhook بوابة الدفع |
+
+`{gateway}` = قيمة `PAYMENT_GATEWAY` في `.env` (حالياً `fake`).
+- Signature verification → `401` عند الفشل.
+- Idempotent: `UNIQUE(gateway, event_id)` — نفس الـ webhook مرتين = يتجاهل.
+- أحداث: `charge.succeeded|charge.failed|refund.succeeded` → تطبّق على payments الـ `pending` فقط.
+- **ملاحظة pre-launch**: الـ PSP الحقيقي (Apple Pay) غير محدد — `FakeGateway` للتطوير.
+
+لا توجد endpoints دفع للعميل بعد — `PaymentService::initiateCharge` يُستدعى داخلياً عند إنشاء الطلب.
+
+---
+
+## 5. ملاحظات تكامل
+
+- **ترقيم الحالة** `orders.status`: `pending_payment → created → awaiting_laundry_accept → ... → delivered` (12 حالة — التفاصيل في `module-contracts.md` §4).
+- **Events** (§6 contracts): `OrderPlaced`, `OrderStatusChanged`, `OrderCancelled`, `OrderCompleted`*, `PaymentConfirmed`, `PaymentFailed`, `RefundIssued`, `OrderSettled`, `RatingSubmitted`* — * = Phase 4/5.
+- **Cash model v0.2**: العميل يدفع `platform_fee` بس أونلاين؛ `cash_amount_due` كاش للسائق؛ `driver.trip_fee` كاش من المغسلة لكل leg.
+- **Worktrees/branches**: `main` = المنسّق · `codex` = Catalog+Orders+Logistics+LaundryOps · `mistral` = Billing+Engagement+Admin+Notifications.
