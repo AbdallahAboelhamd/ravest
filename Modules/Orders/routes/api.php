@@ -11,4 +11,5 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])
         Route::get('/', [CustomerOrderController::class, 'index'])->name('index');
         Route::get('/{order}', [CustomerOrderController::class, 'show'])->name('show');
         Route::get('/{order}/tracking', [CustomerOrderController::class, 'tracking'])->name('tracking');
+        Route::post('/{order}/cancel', [CustomerOrderController::class, 'cancel'])->name('cancel');
     });

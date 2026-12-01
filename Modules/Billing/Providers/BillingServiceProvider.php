@@ -9,9 +9,11 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Modules\Billing\Console\PromotePendingWallets;
+use Modules\Billing\Listeners\RefundOnOrderCancelled;
 use Modules\Billing\Listeners\SettleOrderOnOrderCompleted;
 use Modules\Billing\Services\PaymentService as BillingPaymentService;
 use Modules\Billing\Services\SettlementService as BillingSettlementService;
+use Modules\Orders\Events\OrderCancelled;
 use Modules\Orders\Events\OrderCompleted;
 use UnexpectedValueException;
 
@@ -46,6 +48,7 @@ class BillingServiceProvider extends ServiceProvider
         // ::class constant is a plain string at this point, safe on a
         // missing class; the listener resolves the payload defensively.
         Event::listen(OrderCompleted::class, SettleOrderOnOrderCompleted::class);
+        Event::listen(OrderCancelled::class, RefundOnOrderCancelled::class);
 
         // Matured payout holds become spendable. Hourly is plenty: the hold
         // is measured in hours (payout.hold_hours).

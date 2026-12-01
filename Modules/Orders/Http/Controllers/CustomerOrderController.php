@@ -2,8 +2,11 @@
 
 namespace Modules\Orders\Http\Controllers;
 
+use App\Contracts\OrderStateMachine;
+use App\Support\Actor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Modules\Orders\Http\Requests\CancelOrderRequest;
 use Modules\Orders\Http\Requests\StoreOrderRequest;
 use Modules\Orders\Http\Resources\OrderResource;
 use Modules\Orders\Http\Resources\OrderTrackingResource;
@@ -30,6 +33,19 @@ class CustomerOrderController extends Controller
         return new OrderResource(
             $order->load(['items', 'extras', 'statusHistory', 'laundry:id,name_ar']),
         );
+    }
+
+    public function cancel(CancelOrderRequest $request, Order $order, OrderStateMachine $stateMachine): OrderResource
+    {
+        $this->authorize('view', $order);
+
+        $cancelled = $stateMachine->cancel(
+            $order->id,
+            Actor::customer((int) $request->user()->id),
+            (string) ($request->validated('reason') ?? 'customer request'),
+        );
+
+        return new OrderResource($cancelled->load('statusHistory'));
     }
 
     public function tracking(Order $order): OrderTrackingResource

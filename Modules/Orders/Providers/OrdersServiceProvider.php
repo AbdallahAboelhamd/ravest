@@ -3,6 +3,7 @@
 namespace Modules\Orders\Providers;
 
 use App\Contracts\OrderStateMachine;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -10,6 +11,7 @@ use Modules\Billing\Events\PaymentConfirmed;
 use Modules\Billing\Events\PaymentFailed;
 use Modules\Billing\Events\RefundIssued;
 use Modules\LaundryOps\Events\PriceAdjustmentDecided;
+use Modules\Orders\Console\Commands\ExpireStaleOrders;
 use Modules\Orders\Events\OrderCancelled;
 use Modules\Orders\Listeners\ApplyPriceAdjustmentDecision;
 use Modules\Orders\Listeners\PaymentConfirmedListener;
@@ -25,9 +27,10 @@ class OrdersServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(OrderStateMachine::class, OrderStateMachineService::class);
+        $this->commands([ExpireStaleOrders::class]);
     }
 
-    public function boot(): void
+    public function boot(Schedule $schedule): void
     {
         Gate::policy(Order::class, OrderPolicy::class);
         Event::listen(PaymentConfirmed::class, PaymentConfirmedListener::class);
@@ -35,5 +38,7 @@ class OrdersServiceProvider extends ServiceProvider
         Event::listen(RefundIssued::class, RefundIssuedListener::class);
         Event::listen(OrderCancelled::class, ReleaseOfferOnOrderCancelled::class);
         Event::listen(PriceAdjustmentDecided::class, ApplyPriceAdjustmentDecision::class);
+
+        $schedule->command('orders:expire-stale')->everyMinute();
     }
 }
