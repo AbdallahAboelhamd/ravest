@@ -17,8 +17,8 @@ class StoreOrderRequest extends FormRequest
     {
         return [
             'laundry_id' => ['required', 'integer', 'exists:laundries,id'],
-            'pickup_address_id' => ['required', 'integer', 'exists:addresses,id'],
-            'delivery_address_id' => ['required', 'integer', 'different:pickup_address_id', 'exists:addresses,id'],
+            'pickup_address_id' => ['required', 'integer'],
+            'delivery_address_id' => ['required', 'integer', 'different:pickup_address_id'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.service_id' => ['required', 'integer', 'exists:services,id'],
             'items.*.garment_type_id' => ['nullable', 'integer', 'exists:garment_types,id'],

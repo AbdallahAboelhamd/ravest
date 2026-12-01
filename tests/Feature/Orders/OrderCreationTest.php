@@ -68,12 +68,20 @@ class OrderCreationTest extends OrderTestCase
         $service = Service::factory()->create(['laundry_id' => $laundry->id]);
         $garment = GarmentType::factory()->create();
 
-        $this->actingAs($customer)->postJson('/api/v1/customer/orders', [
+        $payload = [
             'laundry_id' => $laundry->id,
             'pickup_address_id' => $foreignAddress->id,
             'delivery_address_id' => $ownAddress->id,
             'items' => [['service_id' => $service->id, 'garment_type_id' => $garment->id, 'quantity' => 1]],
-        ], ['Idempotency-Key' => 'order-customer-0002'])->assertUnprocessable();
+        ];
+        $this->actingAs($customer)->postJson('/api/v1/customer/orders', $payload, ['Idempotency-Key' => 'order-customer-0002'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('addresses');
+
+        $payload['pickup_address_id'] = 999999;
+        $this->postJson('/api/v1/customer/orders', $payload, ['Idempotency-Key' => 'order-customer-0003'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('addresses');
 
         $this->assertDatabaseCount('orders', 0);
     }
