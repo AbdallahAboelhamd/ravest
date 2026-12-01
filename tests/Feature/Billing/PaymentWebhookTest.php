@@ -4,7 +4,6 @@ namespace Tests\Feature\Billing;
 
 use App\Contracts\PaymentGateway;
 use App\Support\Fakes\FakeGateway;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Modules\Billing\Enums\PaymentStatus;
 use Modules\Billing\Enums\PaymentType;
@@ -15,12 +14,9 @@ use Modules\Billing\Models\Payment;
 use Modules\Billing\Models\PaymentWebhookEvent;
 use Modules\Orders\Database\Factories\OrderFactory;
 use Tests\Support\NonVerifyingGateway;
-use Tests\TestCase;
 
-class PaymentWebhookTest extends TestCase
+class PaymentWebhookTest extends BillingTestCase
 {
-    use RefreshDatabase;
-
     protected function setUp(): void
     {
         parent::setUp();
