@@ -1,6 +1,6 @@
 # Features — الميزات المتتبعة
 
-> ملف حي — بيتحدث مع كل feature تتنفذ أو تتغير. آخر تحديث: 2026-11-29
+> ملف حي — بيتحدث مع كل feature تتنفذ أو تتغير. آخر تحديث: 2026-12-01
 > الرموز: ⬜ لم تبدأ · 🔄 قيد التنفيذ · ✅ منفذة · ⏸️ مؤجلة · ❌ ملغية
 
 ## Auth & Identity
@@ -23,7 +23,7 @@
 | F-12 | إنشاء طلب (عنوان+موعد+دفع) | ⬜ | |
 | F-13 | تتبع الطلب (12 حالة) | ⬜ | Reverb realtime + FCM |
 | F-14 | إلغاء الطلب (الحالات 1-4 فقط) | ⬜ | ممنوع من pickup_in_transit |
-| F-15 | الدفع أونلاين | ⬜ | ⏳ بوابة الدفع غير محددة |
+| F-15 | الدفع أونلاين | 🔄 | رسوم المنصة (`platform.fee`) عبر PaymentService + webhooks + FakeGateway — PSP الحقيقي (Apple Pay) مؤجل لما يتحدد |
 | F-16 | تقييم المغسلة/السائق | ⬜ | |
 | F-17 | إعادة طلب سريع | ⬜ | |
 | F-18 | شكاوى ودعم | ⬜ | |
@@ -71,8 +71,8 @@
 | F-52 | مراقبة الطلبات لحظياً | ⬜ | |
 | F-53 | إعادة تعيين سائق | ⬜ | |
 | F-54 | مناطق التوصيل ورسومها | ✅ | إدارة مناطق الخدمة ورسوم الاستلام والتوصيل |
-| F-55 | العمولات (منصة/سائق/مغسلة) | ⬜ | |
-| F-56 | المستحقات والدفعات | ⬜ | |
+| F-55 | العمولات (منصة/سائق/مغسلة) | ⏸️ | cash model v0.2 — مفيش عمولات؛ رسوم منصة ثابتة `platform.fee` + `driver.trip_fee` كاشية |
+| F-56 | المستحقات والدفعات | 🔄 | Settlements + Wallets + Payouts + Invoices (backend) — endpoints الأدمن في Phase 5 |
 | F-57 | التقارير والإحصائيات | ⬜ | |
 | F-58 | الشكاوى | ⬜ | |
 
@@ -80,10 +80,10 @@
 
 | # | Feature | الحالة | ملاحظات |
 |---|---|---|---|
-| F-60 | Email OTP (Brevo) | ⬜ | |
-| F-61 | Push notifications (FCM) | ⬜ | |
-| F-62 | Queue workers (cron) | ⬜ | Hostinger shared — database queue أو Redis + cron |
-| F-63 | Audit logs | ⬜ | |
+| F-60 | Email OTP (Brevo) | ✅ | OtpCodeMail عبر mailer — settings-driven TTL/attempts |
+| F-61 | Push notifications (FCM) | 🔄 | تسجيل الأجهزة ✅ — إرسال الإشعارات في Phase 4 (Mistral) |
+| F-62 | Queue workers (cron) | 🔄 | database queue driver مظبوط — cron على Hostinger pre-launch |
+| F-63 | Audit logs | ✅ | Audit::record — diff-only + hidden fields + actor — عرض الأدمن لاحقاً |
 | F-64 | Backup DB | ⬜ | mysqldump cron على Hostinger shared |
 | F-65 | ZATCA e-invoicing | ⏸️ | Phase لاحقة |
 | F-66 | Realtime order tracking | ⬜ | polling أو Pusher/Ably SaaS (Reverb غير مدعوم على shared) |
