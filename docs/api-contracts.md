@@ -150,6 +150,20 @@ ServiceZone: `{ city, district, center_lat, center_lng, radius_km, pickup_fee, d
 - **`location` يظهر بس لما الطلب `pickup_in_transit` أو `out_for_delivery`** — خصوصية السائق: مفيش موقع قبل التعيين أو بعد الاكتمال.
 - `is_terminal` = true عند `delivered|cancelled|returned` — التطبيق يوقف الـ polling.
 
+### Realtime Broadcasting (Laravel Reverb)
+```
+WS:  ws://{host}:8080  (production: wss://{domain}:8080)
+Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
+     body: { "socket_id": "1234.5678", "channel_name": "private-order.{id}" }
+```
+- **Channel**: `private-order.{order_id}` — مشتركون: العميل، مالك/موظفو المغسلة، السائق المعيّن، الأدمن.
+- **Events**:
+  - `OrderStatusChanged` → `{ order_id, from, to, actor_role, occurred_at }` — مع كل انتقال حالة.
+  - `DriverLocationUpdated` → `{ order_id, leg, driver_id, lat, lng, recorded_at }` — `lat/lng` = null إلا لما الطلب `pickup_in_transit` أو `out_for_delivery` (نفس قاعدة الخصوصية).
+- Flutter: مكتبة Pusher-compatible (مثل `pusher_channels_flutter` أو Echo) — Reverb بيتكلم Pusher protocol.
+- Reverb server: `php artisan reverb:start` (daemon عبر supervisor على VPS). Broadcasting queued — محتاج queue worker شغال.
+- الـ tracking endpoint يفضل شغال كـ fallback لو الـ socket وقع.
+
 ### `POST /customer/orders` — cash model v0.2
 ```json
 {

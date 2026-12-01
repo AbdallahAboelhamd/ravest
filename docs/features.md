@@ -21,7 +21,7 @@
 | F-10 | تصفح المغاسل (قريبة/تقييم/بحث) | ✅ | ترتيب المسافة باستخدام Haversine؛ لا يعتمد على Google Maps |
 | F-11 | عرض الخدمات والأسعار | ✅ | موارد كتالوج العميل تشمل الخدمات والأسعار والإضافات والعروض والمناطق |
 | F-12 | إنشاء طلب (عنوان+موعد+دفع) | ✅ | Cash v0.2: online platform fee + cash invoice |
-| F-13 | تتبع الطلب (12 حالة) | ⬜ | Reverb realtime + FCM |
+| F-13 | تتبع الطلب (12 حالة) | 🔄 | Reverb realtime backend ✅ (private-order channel + OrderStatusChanged/DriverLocationUpdated) — Flutter client + FCM باقي |
 | F-14 | إلغاء الطلب (الحالات 1-4 فقط) | ✅ | `POST /customer/orders/{id}/cancel` + `orders:expire-stale` للطلبات المعلقة + استرداد platform fee |
 | F-15 | الدفع أونلاين | 🔄 | رسوم المنصة (`platform.fee`) عبر PaymentService + webhooks + FakeGateway — PSP الحقيقي (Apple Pay) مؤجل لما يتحدد |
 | F-16 | تقييم المغسلة/السائق | ⬜ | |
@@ -86,4 +86,4 @@
 | F-63 | Audit logs | ✅ | Audit::record + عارض الأدمن `/admin/audit-logs` (فلترة action/subject/actor) |
 | F-64 | Backup DB | ⬜ | mysqldump cron على Hostinger shared |
 | F-65 | ZATCA e-invoicing | ⏸️ | Phase لاحقة |
-| F-66 | Realtime order tracking | ⬜ | polling أو Pusher/Ably SaaS (Reverb غير مدعوم على shared) |
+| F-66 | Realtime order tracking | 🔄 | Laravel Reverb self-hosted ✅ (Pusher-protocol) — يتشغل على الـ VPS |
