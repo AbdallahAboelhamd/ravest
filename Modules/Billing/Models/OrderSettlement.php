@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Billing\Database\Factories\OrderSettlementFactory;
+use Modules\Orders\Models\Order;
 
 #[Fillable([
     'order_id',
