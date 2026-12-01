@@ -1,0 +1,109 @@
+=====================================================================
+RAVEST — متطلبات Flutter Developer
+=====================================================================
+المرجع الكامل للـ API: docs/api-contracts.md (كل endpoint موثّق)
+Base URL: https://{domain}/api/v1 | Auth: Sanctum Bearer token
+=====================================================================
+
+---------------------------------------------------------------------
+1) البنية العامة
+---------------------------------------------------------------------
+- HTTP client: Dio أو http — interceptor يضيف `Authorization: Bearer {token}`
+- Token من login/register response → تخزين آمن (flutter_secure_storage)
+- كل الـ responses مغلفة: collections في `data`، errors بـ 422/403/409
+- rtl: التطبيق عربي (فيه name_ar/name_en في الكتالوج — اللغة من user.locale)
+
+---------------------------------------------------------------------
+2) Auth & Identity
+---------------------------------------------------------------------
+- POST /auth/otp/send {phone} → كود على SMS/Email
+- POST /auth/otp/verify {phone, code} → user + token
+- POST /auth/register | /auth/login | /auth/logout | GET /me | PATCH /me
+- العناوين: GET/POST /addresses + PATCH/DELETE /addresses/{id}
+- الأجهزة: POST /devices {fcm_token, platform: ios|android|web, device_id?}
+  → سجّل الـ FCM token بعد كل login + عند refresh
+- Rate limits: OTP endpoints عليها throttle — اعرض retry-after
+
+---------------------------------------------------------------------
+3) Customer App — الشاشات والـ endpoints
+---------------------------------------------------------------------
+- Browse: GET /laundries?lat=&lng= (ترتيب بالمسافة — ابعت موقع المستخدم)
+  GET /laundries/{id} → خدمات + أسعار + عروض + zones
+- Create order: POST /customer/orders — cash model v0.2:
+  * العميل يدفع platform_fee بس أونلاين (default 3 SAR)
+  * cash_amount_due = الباقي كاش للسائق — اعرضه بوضوح في الـ UI
+- Orders: GET /customer/orders | GET /customer/orders/{id}
+- Cancel: POST /customer/orders/{id}/cancel {reason?}
+  → متاح بس في الحالات 1-4 (pending_payment → laundry_accepted)
+  → 409 = الحالة عدّت — اخفي زرار الإلغاء من pickup_in_transit
+- Tracking: GET /customer/orders/{id}/tracking (fallback polling)
+- Rating: بعد delivered — POST /orders/{order}/ratings
+- Complaints: POST /customer/complaints | support tickets
+- Notifications: GET /notifications (in-app list)
+- Public: GET /config (إعدادات عامة) | GET /faqs | GET /policies
+
+---------------------------------------------------------------------
+4) Realtime — Laravel Reverb (Pusher protocol)
+---------------------------------------------------------------------
+- المكتبة: pusher_channels_flutter (أو laravel_echo + pusher-js web)
+- الاتصال: ws://{host}:8080 — production wss://{domain}:8080
+- Auth endpoint: POST /api/broadcasting/auth
+  body: { socket_id, channel_name: "private-order.{order_id}" }
+  Bearer token زي باقي الـ API — لو 403 = مش مشترك في الطلب
+- اشترك في private-order.{order_id} لكل طلب نشط
+- Events:
+  * OrderStatusChanged → حدّث شريط الحالات (12 حالة)
+  * DriverLocationUpdated → {leg, lat, lng, recorded_at}
+    ⚠️ lat/lng = null إلا في pickup_in_transit/out_for_delivery
+       → اعرض "السائق في الطريق" من غير إحداثيات في الحالات التانية
+- Auto-reconnect إجباري (موبايل results في انقطاع كتير)
+- Fallback: لو الـ socket فصل → polling GET .../tracking كل 10-15s
+- أوقف الاشتراك لما is_terminal = true (delivered/cancelled/returned)
+
+---------------------------------------------------------------------
+5) Driver App — الشاشات والـ endpoints
+---------------------------------------------------------------------
+- Documents: رفع رخصة/هوية/تأمين → admin approval مطلوب قبل التفعيل
+- Availability: PATCH /driver/availability (online/offline)
+- Job offers: GET /driver/jobs → POST /driver/jobs/{offer}/accept|reject
+  → عروض بتنتهي (offer_expiry_minutes) — حدّث القائمة polling أو realtime
+- Location ping: POST /driver/location {lat, lng}
+  → ابعت كل ~30 ثانية طول ما فيه assignment en_route/arrived
+  → السيرفر يرفض أسرع من 30s (422) — throttle عندك كمان
+- Pickup leg: POST /driver/assignments/{id}/pickup
+  {pickup_code, cash_collected} — الكود من العميل (6 أرقام)
+  → cash_collected = المبلغ الكاش اللي استلمته من العميل
+- Delivery leg: POST /driver/assignments/{id}/deliver
+  → تأكيد التسليم (signature/photo لو في الـ contract)
+- Handover: POST /driver/assignments/{id}/handover — تسليم الكاش للمغسلة
+- Trip fee: تأكيد استلام 5 SAR كاش من المغسلة
+  POST /driver/assignments/{id}/trip-fee-confirmation
+- Earnings: من الـ assignments — trip_fee_snapshot flat (مش kg/km)
+- Navigation: Google Maps intent للعميل title/address من الـ order
+
+---------------------------------------------------------------------
+6) FCM Push
+---------------------------------------------------------------------
+- google-services.json → android/app/ (ملف لكل تطبيق)
+- firebase_messaging: getToken → POST /devices عند login/refresh
+- onTokenRefresh → re-register
+- الإشعارات بتغطي: order status, job offers, ratings, complaints, payouts
+- في-app notifications كمان موجودة (GET /notifications)
+
+---------------------------------------------------------------------
+7) حالات الطلب (12) — للـ UI status bar
+---------------------------------------------------------------------
+pending_payment → created → awaiting_laundry_accept →
+laundry_accepted → awaiting_pickup_driver → pickup_in_transit →
+picked_up → washing → ironing → ready →
+awaiting_delivery_driver → out_for_delivery → delivered
+(+ cancelled / returned)
+
+---------------------------------------------------------------------
+8) ملاحظات cash model (مهم للـ UX)
+---------------------------------------------------------------------
+- العميل يدفع platform_fee أونلاين بس (3 SAR default — من /config)
+- الباقي cash_amount_due كاش للسائق — توضحه في تأكيد الطلب
+- السائق ياخد trip_fee 5 SAR كاش من المغسلة لكل leg
+- مفيش خصم من محفظة العميل — ده cash-flow record بس
+=====================================================================
