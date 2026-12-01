@@ -1,6 +1,6 @@
 # Features — الميزات المتتبعة
 
-> ملف حي — بيتحدث مع كل feature تتنفذ أو تتغير. آخر تحديث: 2026-12-01
+> ملف حي — بيتحدث مع كل feature تتنفذ أو تتغير. آخر تحديث: 2026-12-01 — Phase 0→5 merged
 > الرموز: ⬜ لم تبدأ · 🔄 قيد التنفيذ · ✅ منفذة · ⏸️ مؤجلة · ❌ ملغية
 
 ## Auth & Identity
@@ -66,24 +66,24 @@
 
 | # | Feature | الحالة | ملاحظات |
 |---|---|---|---|
-| F-50 | إدارة المستخدمين (كل الأنواع) | ⬜ | |
+| F-50 | إدارة المستخدمين (كل الأدوار) | ✅ | `/admin/users` — list/show/update/suspend/soft-delete + audit |
 | F-51 | اعتماد المغاسل/السائقين | 🔄 | اعتماد/رفض المغاسل في Catalog API؛ اعتماد السائقين لاحقاً |
 | F-52 | مراقبة الطلبات لحظياً | ⬜ | |
 | F-53 | إعادة تعيين سائق | ⬜ | |
 | F-54 | مناطق التوصيل ورسومها | ✅ | إدارة مناطق الخدمة ورسوم الاستلام والتوصيل |
 | F-55 | العمولات (منصة/سائق/مغسلة) | ⏸️ | cash model v0.2 — مفيش عمولات؛ رسوم منصة ثابتة `platform.fee` + `driver.trip_fee` كاشية |
-| F-56 | المستحقات والدفعات | 🔄 | Settlements + Wallets + Payouts + Invoices (backend) — endpoints الأدمن في Phase 5 |
-| F-57 | التقارير والإحصائيات | ⬜ | |
-| F-58 | الشكاوى | ⬜ | |
+| F-56 | المستحقات والدفعات | ✅ | Settlements + Wallets + Payouts + Invoices — `/admin/payouts` mark-paid/mark-failed |
+| F-57 | التقارير والإحصائيات | ✅ | `/admin/reports/daily` من daily_stats (platform/laundry/zone) + `/config` العام |
+| F-58 | الشكاوى | ✅ | queue الأدمن `/admin/complaints` — resolve (مع استرداد) / reject + audit |
 
 ## Infrastructure
 
 | # | Feature | الحالة | ملاحظات |
 |---|---|---|---|
 | F-60 | Email OTP (Brevo) | ✅ | OtpCodeMail عبر mailer — settings-driven TTL/attempts |
-| F-61 | Push notifications (FCM) | 🔄 | تسجيل الأجهزة ✅ — إرسال الإشعارات في Phase 4 (Mistral) |
+| F-61 | Push notifications (FCM) | ✅ | تسجيل الأجهزة + إرسال عبر SendFcmNotification — بدون FCM_SERVER_KEY يسجّل ويتجاوز |
 | F-62 | Queue workers (cron) | 🔄 | database queue driver مظبوط — cron على Hostinger pre-launch |
-| F-63 | Audit logs | ✅ | Audit::record — diff-only + hidden fields + actor — عرض الأدمن لاحقاً |
+| F-63 | Audit logs | ✅ | Audit::record + عارض الأدمن `/admin/audit-logs` (فلترة action/subject/actor) |
 | F-64 | Backup DB | ⬜ | mysqldump cron على Hostinger shared |
 | F-65 | ZATCA e-invoicing | ⏸️ | Phase لاحقة |
 | F-66 | Realtime order tracking | ⬜ | polling أو Pusher/Ably SaaS (Reverb غير مدعوم على shared) |

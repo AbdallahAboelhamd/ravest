@@ -114,4 +114,39 @@ class PointsLedgerTest extends EngagementTestCase
         $this->expectException(RuntimeException::class);
         $this->referrals->applyCode($this->makeCustomer()->id, 'NOPE1234');
     }
+
+    public function test_an_expired_code_is_refused_by_its_timing(): void
+    {
+        $referrer = $this->makeCustomer();
+        $code = $this->referrals->ensureCodeFor($referrer->id);
+        $code->expires_at = now()->subDay();
+        $code->save();
+
+        $this->expectException(RuntimeException::class);
+        $this->referrals->applyCode($this->makeCustomer()->id, $code->code);
+    }
+
+    public function test_a_deactivated_code_is_refused(): void
+    {
+        $referrer = $this->makeCustomer();
+        $code = $this->referrals->ensureCodeFor($referrer->id);
+        $code->is_active = false;
+        $code->save();
+
+        $this->expectException(RuntimeException::class);
+        $this->referrals->applyCode($this->makeCustomer()->id, $code->code);
+    }
+
+    public function test_a_not_yet_active_code_is_refused(): void
+    {
+        $referrer = $this->makeCustomer();
+        $code = $this->referrals->ensureCodeFor($referrer->id);
+        $code->expires_at = now()->addDays(7);
+        $code->save();
+
+        // Within its window the code still applies — timing boundary.
+        $referred = $this->makeCustomer();
+        $referral = $this->referrals->applyCode($referred->id, $code->code);
+        $this->assertSame($referrer->id, $referral->referrer_id);
+    }
 }

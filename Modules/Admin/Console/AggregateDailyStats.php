@@ -86,18 +86,25 @@ class AggregateDailyStats extends Command
         $this->aggregateByScope($rows, $zoneRows, 'pickup_zone_id', DailyStatsScope::Zone, $date);
 
         foreach ($rows as $row) {
-            DailyStat::query()->updateOrCreate([
-                'date' => $date,
-                'scope' => $row['scope'],
-                'scope_id' => $row['scope_id'],
-            ], [
-                'orders_count' => $row['orders_count'],
-                'completed_count' => $row['completed_count'],
-                'cancelled_count' => $row['cancelled_count'],
-                'cash_gmv' => $row['cash_gmv'],
-                'platform_fees' => $row['platform_fees'],
-                'cash_collected' => $row['cash_collected'],
-            ]);
+            // whereDate, not where('date', $date): SQLite stores the DATE
+            // column as 'Y-m-d H:i:s' text, so an exact string compare
+            // never matches and the upsert would violate the unique key.
+            $stat = DailyStat::query()
+                ->whereDate('date', $date)
+                ->where('scope', $row['scope'])
+                ->where('scope_id', $row['scope_id'])
+                ->first() ?? new DailyStat;
+
+            $stat->date = $date;
+            $stat->scope = $row['scope'];
+            $stat->scope_id = $row['scope_id'];
+            $stat->orders_count = $row['orders_count'];
+            $stat->completed_count = $row['completed_count'];
+            $stat->cancelled_count = $row['cancelled_count'];
+            $stat->cash_gmv = $row['cash_gmv'];
+            $stat->platform_fees = $row['platform_fees'];
+            $stat->cash_collected = $row['cash_collected'];
+            $stat->save();
         }
 
         return [

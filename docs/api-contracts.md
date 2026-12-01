@@ -3,7 +3,7 @@
 > كل الـ endpoints تحت `/api/v1`. المصادقة: `Authorization: Bearer {sanctum_token}` ما عداEndpoints العامة والـ webhooks.
 > الأخطاء: `422` validation · `401` unauthenticated · `403` forbidden · `404` not found · `429` rate limited.
 > الاستجابات المغلّفة بـ `data` salvo error payloads from Form Requests.
-> آخر تحديث: 2026-12-01 — Phase 0→3 merged.
+> آخر تحديث: 2026-12-01 — Phase 0→5 merged.
 
 ---
 
@@ -173,7 +173,48 @@ ServiceZone: `{ city, district, center_lat, center_lng, radius_km, pickup_fee, d
 
 ---
 
-## 5. ملاحظات تكامل
+## 5. Engagement / Notifications / Content — `Modules/Engagement`, `Modules/Notifications`, `Modules/Admin`
+
+| Method | Endpoint | Auth | الوظيفة |
+|---|---|---|---|
+| POST | `/orders/{order}/rate` | ✅ | تقييم (laundry/driver) — بعد delivered فقط، واحد لكل target |
+| POST | `/orders/{order}/complaints` | ✅ | فتح شكوى على طلب |
+| GET | `/customer/complaints` (+`/{complaint}`) | ✅ | شكاوى العميل |
+| GET/POST | `/customer/support/tickets` (+`/{ticket}/messages`) | ✅ | تذاكر الدعم |
+| GET | `/customer/notifications` | ✅ | إشعارات العميل |
+| POST | `/customer/notifications/{notification}/read` | ✅ | تعليم كمقروء (IDOR-guarded) |
+| GET | `/faqs` · `/policies` · `/policies/{slug}` | — | محتوى عام (faqs النشطة / policies الحالية) |
+| POST | `/policies/{slug}/accept` | ✅ | قبول سياسة — idempotent (UNIQUE user+policy) |
+
+---
+
+## 6. Admin Panel — `Modules/Admin` (Phase 5)
+
+كل endpoints تحته `auth:sanctum` + صلاحية spatie (guard `web`). الأخطاء: `403` بدون صلاحية · `409` انتقال حالة غير صالح.
+
+| Method | Endpoint | صلاحية | الوظيفة |
+|---|---|---|---|
+| GET | `/admin/users` (+`/{user}`) | `users.view` | قائمة/عرض المستخدمين (roles + status) |
+| PATCH | `/admin/users/{user}` | `users.manage` | تعديل name/phone/locale → audit |
+| PATCH | `/admin/users/{user}/status` | `users.suspend` | `active|suspended` → audit |
+| DELETE | `/admin/users/{user}` | `users.manage` | soft-delete (لا يمكن حذف النفس) → audit |
+| GET | `/admin/settings` | `settings.view` | كل الإعدادات + حدود الـ registry (min/max) |
+| PATCH | `/admin/settings/{key}` | `settings.edit` | تعديل قيمة — الـ registry يفرض النوع والحدود → audit + cache invalidate. **`platform.fee` و`driver.trip_fee` للـ super admin فقط (admin role)** |
+| GET | `/admin/audit-logs` | `audit.view` | عارض سجل التدقيق — فلاتر `action`/`subject_type`/`actor_user_id` |
+| GET | `/admin/payouts` | `payouts.view` | قائمة الدفعات — فلتر `status` |
+| POST | `/admin/payouts/{payout}/mark-paid` | `payouts.mark_paid` | `{reference}` مطلوب — 409 لو مش pending/processing |
+| POST | `/admin/payouts/{payout}/mark-failed` | `payouts.mark_paid` | `{reason}` — يرجّع المبلغ للمحفظة |
+| GET | `/admin/complaints` | `complaints.view` | queue الشكاوى — فلتر `status` |
+| PATCH | `/admin/complaints/{complaint}/resolve` | `complaints.manage` | `{resolution, liability, refund_amount?}` — استرداد > 0 يشغّل سلسلة refund→reverse كاملة |
+| PATCH | `/admin/complaints/{complaint}/reject` | `complaints.manage` | `{resolution}` — بدون حركة مال |
+| GET | `/admin/reports/daily` | `reports.view` | من daily_stats — `?date=` أو `?from=&to=`، `?scope=platform|laundry|zone|all` |
+
+### `GET /config` — عام (بدون auth)
+يرجّع إعدادات `is_public` فقط: `{ "data": { "platform.fee": 3, ... } }` — الإعدادات الداخلية (`driver.trip_fee`، `payout.*`) لا تُسرَّب أبداً.
+
+---
+
+## 7. ملاحظات تكامل
 
 - **ترقيم الحالة** `orders.status`: `pending_payment → created → awaiting_laundry_accept → ... → delivered` (12 حالة — التفاصيل في `module-contracts.md` §4).
 - **Events** (§6 contracts): `OrderPlaced`, `OrderStatusChanged`, `OrderCancelled`, `OrderCompleted`*, `PaymentConfirmed`, `PaymentFailed`, `RefundIssued`, `OrderSettled`, `RatingSubmitted`* — * = Phase 4/5.
