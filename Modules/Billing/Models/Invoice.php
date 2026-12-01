@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Billing\Database\Factories\InvoiceFactory;
 use Modules\Billing\Enums\InvoiceStatus;
 use Modules\Billing\Enums\InvoiceType;
+use Modules\Orders\Models\Order;
 
 #[Fillable([
     'order_id',

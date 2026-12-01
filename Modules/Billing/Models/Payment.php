@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Billing\Database\Factories\PaymentFactory;
 use Modules\Billing\Enums\PaymentStatus;
 use Modules\Billing\Enums\PaymentType;
+use Modules\Orders\Models\Order;
 
 #[Fillable([
     'order_id',

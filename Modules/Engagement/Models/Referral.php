@@ -2,6 +2,7 @@
 
 namespace Modules\Engagement\Models;
 
+use Modules\Orders\Models\Order;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
