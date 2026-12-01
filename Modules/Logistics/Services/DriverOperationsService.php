@@ -15,6 +15,7 @@ use Modules\Logistics\Enums\DriverDocumentType;
 use Modules\Logistics\Enums\DriverJobOfferStatus;
 use Modules\Logistics\Events\DriverAssignmentCancelled;
 use Modules\Logistics\Events\DriverLegCompleted;
+use Modules\Logistics\Events\DriverLocationUpdated;
 use Modules\Logistics\Models\Driver;
 use Modules\Logistics\Models\DriverAssignment;
 use Modules\Logistics\Models\DriverJobOffer;
@@ -68,6 +69,15 @@ class DriverOperationsService
 
             $location = $driver->locations()->create(['driver_assignment_id' => $assignment->id, 'lat' => $lat, 'lng' => $lng, 'recorded_at' => now()]);
             $driver->update(['last_lat' => $lat, 'last_lng' => $lng, 'last_seen_at' => now()]);
+
+            Event::dispatch(new DriverLocationUpdated(
+                orderId: $assignment->order_id,
+                leg: $assignment->leg->value,
+                driverId: $driver->id,
+                lat: $lat,
+                lng: $lng,
+                recordedAt: $location->recorded_at->toIso8601String(),
+            ));
 
             return $location;
         });
