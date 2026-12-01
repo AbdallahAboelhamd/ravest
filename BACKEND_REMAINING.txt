@@ -43,6 +43,9 @@ d) Cron: `* * * * * php artisan schedule:run`
 e) SSL على الدومين (Let's Encrypt) — webhooks + sanctum + wss
 f) DB backups يومية (mysqldump cron → offsite)
 g) اختبار end-to-end: OTP email (Brevo) + FCM push + webhook
+   - ✅ Brevo API شغال end-to-end (MAIL_MAILER=brevo + BREVO_API_KEY)
+   - ⏳ sender branded: محتاج دومين حقيقي + DNS auth في Brevo
+     (حالياً الإرسال من codosoft2024.dev@gmail.com — المعتمد الوحيد)
 
 ---------------------------------------------------------------------
 4) ملاحظات تقنية

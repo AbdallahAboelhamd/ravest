@@ -62,8 +62,9 @@ Backend MVP مكتمل تقنياً (220 test أخضر). دي القرارات �
 - VPS: هنحتاج ~2vCPU/4GB/80GB (~$10-15/شهر Hostinger KVM2)
   أو ما يعادلها — نحجزه إمتى؟
 - Google Play Console ($25 مرة واحدة) + Apple Developer ($99/سنة)
-- Firebase project (جاهز — شغال) + Brevo SMTP (جاهز —
-  محتاج تأكيد sender domain)
+- Firebase project (جاهز — شغال) + Brevo (API شغال ✅ —
+  محتاجين بس دومين حقيقي يتوثق في Brevo للـ sender الرسمي
+  no-reply@{domain} — حالياً بنبعت من إيميل مؤقت)
 
 مطلوب: الدومين + الموافقة على الـ VPS
 
