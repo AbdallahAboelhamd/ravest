@@ -119,6 +119,16 @@ ServiceZone: `{ city, district, center_lat, center_lng, radius_km, pickup_fee, d
 | GET | `/customer/orders` | ✅ customer | قائمة طلبات العميل (paginated) |
 | GET | `/customer/orders/{order}` | ✅ customer | تفاصيل طلب + `status_history` |
 | GET | `/customer/orders/{order}/tracking` | ✅ customer | تتبع حي: timeline + السائق/current location |
+| POST | `/customer/orders/{order}/cancel` | ✅ customer | إلغاء الطلب — الحالات 1-4 فقط (`reason` اختياري) |
+
+### `POST /customer/orders/{order}/cancel`
+```json
+// Request: { "reason": "changed my mind" }  (reason اختياري، max 500)
+// 200 → OrderResource (status = "cancelled")
+// 403 → مش بتاع العميل | 409 → الحالة مش قابلة للإلغاء (من pickup_in_transit فصاعداً)
+```
+- الإلغاء بيمر على الـ state machine → `OrderCancelled` → **استرداد الـ platform fee تلقائي** (`RefundOnOrderCancelled` listener) لو الدفع اتعمل.
+- الطلبات `pending_payment` أقدم من `payment.pending_expiry_minutes` (15د) و`awaiting_laundry_accept` أقدم من `laundry.accept_timeout_minutes` (15د) بيتلغوا تلقائياً بـ `orders:expire-stale` (كل دقيقة) كـ system actor.
 
 ### `GET /customer/orders/{order}/tracking`
 ```json

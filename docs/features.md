@@ -22,7 +22,7 @@
 | F-11 | عرض الخدمات والأسعار | ✅ | موارد كتالوج العميل تشمل الخدمات والأسعار والإضافات والعروض والمناطق |
 | F-12 | إنشاء طلب (عنوان+موعد+دفع) | ✅ | Cash v0.2: online platform fee + cash invoice |
 | F-13 | تتبع الطلب (12 حالة) | ⬜ | Reverb realtime + FCM |
-| F-14 | إلغاء الطلب (الحالات 1-4 فقط) | ⬜ | ممنوع من pickup_in_transit |
+| F-14 | إلغاء الطلب (الحالات 1-4 فقط) | ✅ | `POST /customer/orders/{id}/cancel` + `orders:expire-stale` للطلبات المعلقة + استرداد platform fee |
 | F-15 | الدفع أونلاين | 🔄 | رسوم المنصة (`platform.fee`) عبر PaymentService + webhooks + FakeGateway — PSP الحقيقي (Apple Pay) مؤجل لما يتحدد |
 | F-16 | تقييم المغسلة/السائق | ⬜ | |
 | F-17 | إعادة طلب سريع | ⬜ | |
