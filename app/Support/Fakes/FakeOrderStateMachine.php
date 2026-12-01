@@ -4,8 +4,8 @@ namespace App\Support\Fakes;
 
 use App\Contracts\OrderStateMachine;
 use App\Enums\OrderStatus;
-use App\Models\Order;
 use App\Support\Actor;
+use Modules\Orders\Models\Order;
 
 class FakeOrderStateMachine implements OrderStateMachine
 {
