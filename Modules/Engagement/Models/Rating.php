@@ -2,7 +2,6 @@
 
 namespace Modules\Engagement\Models;
 
-use Modules\Orders\Models\Order;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Modules\Engagement\Database\Factories\RatingFactory;
 use Modules\Engagement\Enums\RatingsRaterType;
 use Modules\Engagement\Enums\RatingsTargetType;
+use Modules\Orders\Models\Order;
 
 #[Fillable([
     'order_id',
