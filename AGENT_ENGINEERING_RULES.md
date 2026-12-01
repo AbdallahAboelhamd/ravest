@@ -90,7 +90,7 @@ Every agent MUST:
 9. Never claim tests passed without actually executing them — report exact commands and results.
 10. Before requesting integration: run relevant tests, then the full suite when feasible, plus `vendor/bin/pint --dirty --format agent`.
 11. Use model factories (never seeders) inside tests.
-12. **Use Laravel Boost MCP tools as the primary verification aid:**
+12. **Use Laravel Boost MCP tools when the MCP server is available in your session** (it may not be — if unavailable, say so in the delivery report and use `php artisan`/schema docs as fallback):
     - `database-schema` — inspect real table structure before writing queries, factories, or migrations; never guess column names/types.
     - `database-query` — read-only SQL for data checks instead of tinker scripts.
     - `search-docs` — consult version-specific Laravel docs before relying on framework/package APIs.
