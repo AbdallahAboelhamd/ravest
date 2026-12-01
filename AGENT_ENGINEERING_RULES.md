@@ -90,6 +90,13 @@ Every agent MUST:
 9. Never claim tests passed without actually executing them — report exact commands and results.
 10. Before requesting integration: run relevant tests, then the full suite when feasible, plus `vendor/bin/pint --dirty --format agent`.
 11. Use model factories (never seeders) inside tests.
+12. **Use Laravel Boost MCP tools as the primary verification aid:**
+    - `database-schema` — inspect real table structure before writing queries, factories, or migrations; never guess column names/types.
+    - `database-query` — read-only SQL for data checks instead of tinker scripts.
+    - `search-docs` — consult version-specific Laravel docs before relying on framework/package APIs.
+    - `last-error` / `read-log-entries` — check the application log after test failures or unexpected behavior before debugging blind.
+    - `browser-logs` — for any frontend-facing change.
+    Report in the delivery report which Boost tools were used and what they confirmed.
 
 ## 5. Laravel-Specific Requirements (Mandatory)
 
@@ -104,6 +111,7 @@ Every agent MUST:
 - Table writes only by the owning module per `docs/module-contracts.md` §2.
 - Morph maps registered per-module in its ServiceProvider with `Relation::enforceMorphMap`.
 - **Run `vendor/bin/pint --dirty --format agent` before every commit that touches PHP.**
+- **Prefer Laravel Boost MCP tools over manual alternatives** (`database-schema` over reading migrations to infer structure, `database-query` over tinker SQL, `search-docs` over memory for Laravel APIs).
 - Static analysis: if Larastan/PHPStan is configured, run it; do not add it without Coordinator approval.
 
 ## 6. Database Requirements
