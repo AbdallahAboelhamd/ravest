@@ -143,8 +143,11 @@ class PaymentServiceTest extends BillingTestCase
         // Guard the hard rule: charging never mutates orders.* (Codex owns it;
         // it updates payment_status from our events).
         $order = OrderFactory::new()->create(['payment_status' => OrderPaymentStatus::Pending]);
+        Event::fake([PaymentConfirmed::class]);
 
         app(PaymentService::class)->initiateCharge($order->id);
+
+        Event::assertDispatched(PaymentConfirmed::class, fn (PaymentConfirmed $event): bool => $event->orderId === $order->id);
 
         $this->assertSame(
             OrderPaymentStatus::Pending->value,

@@ -1,0 +1,36 @@
+<?php
+
+namespace Modules\Orders\Providers;
+
+use App\Contracts\OrderStateMachine;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+use Modules\Billing\Events\PaymentConfirmed;
+use Modules\Billing\Events\PaymentFailed;
+use Modules\Billing\Events\RefundIssued;
+use Modules\Orders\Events\OrderCancelled;
+use Modules\Orders\Listeners\PaymentConfirmedListener;
+use Modules\Orders\Listeners\PaymentFailedListener;
+use Modules\Orders\Listeners\RefundIssuedListener;
+use Modules\Orders\Listeners\ReleaseOfferOnOrderCancelled;
+use Modules\Orders\Models\Order;
+use Modules\Orders\Policies\OrderPolicy;
+use Modules\Orders\Services\OrderStateMachineService;
+
+class OrdersServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(OrderStateMachine::class, OrderStateMachineService::class);
+    }
+
+    public function boot(): void
+    {
+        Gate::policy(Order::class, OrderPolicy::class);
+        Event::listen(PaymentConfirmed::class, PaymentConfirmedListener::class);
+        Event::listen(PaymentFailed::class, PaymentFailedListener::class);
+        Event::listen(RefundIssued::class, RefundIssuedListener::class);
+        Event::listen(OrderCancelled::class, ReleaseOfferOnOrderCancelled::class);
+    }
+}

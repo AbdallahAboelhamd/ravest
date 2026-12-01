@@ -2,6 +2,8 @@
 
 namespace Modules\Catalog\Providers;
 
+use App\Contracts\OrderPricingService;
+use App\Contracts\ZoneResolver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,9 +23,17 @@ use Modules\Catalog\Policies\OfferPolicy;
 use Modules\Catalog\Policies\ServicePolicy;
 use Modules\Catalog\Policies\ServicePricePolicy;
 use Modules\Catalog\Policies\ServiceZonePolicy;
+use Modules\Catalog\Services\CatalogOrderPricingService;
+use Modules\Catalog\Services\ServiceZoneResolver;
 
 class CatalogServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(OrderPricingService::class, CatalogOrderPricingService::class);
+        $this->app->bind(ZoneResolver::class, ServiceZoneResolver::class);
+    }
+
     public function boot(): void
     {
         Gate::policy(Laundry::class, LaundryPolicy::class);

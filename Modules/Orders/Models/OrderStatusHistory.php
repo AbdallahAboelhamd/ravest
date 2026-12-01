@@ -15,6 +15,8 @@ class OrderStatusHistory extends Model
     /** @use HasFactory<OrderStatusHistoryFactory> */
     use HasFactory;
 
+    protected $table = 'order_status_history';
+
     public const UPDATED_AT = null;
 
     protected $fillable = ['order_id', 'from_status', 'to_status', 'actor_role', 'actor_user_id', 'note'];
