@@ -3,7 +3,195 @@ RAVEST — متطلبات Flutter Developer
 =====================================================================
 المرجع الكامل للـ API: docs/api-contracts.md (كل endpoint موثّق)
 Base URL: https://{domain}/api/v1 | Auth: Sanctum Bearer token
+الأدوار: customer | driver | laundry  (admin = لوحة ويب، مش موبايل)
 =====================================================================
+
+---------------------------------------------------------------------
+0) خريطة الشاشات → endpoints (Figma → API)
+---------------------------------------------------------------------
+كل شاشة في التصميم مربوطة بالـ endpoints دي — دي نقطة البداية:
+
+CUSTOMER APP:
+┌──────────────────────────┬────────────────────────────────────────┐
+│ الشاشة (Figma)           │ الـ endpoints                          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ Splash / Onboarding      │ GET /config (إعدادات عامة)            │
+│                          │ GET /faqs | GET /policies              │
+├──────────────────────────┼────────────────────────────────────────┤
+│ Login / Register         │ POST /auth/otp/send {email,purpose}    │
+│ (3 أدوار: عميل/سائق/مغسلة)│ POST /auth/register {name,email,       │
+│                          │   password,password_confirmation,      │
+│                          │   otp_code,role,locale?,phone?}        │
+│                          │ POST /auth/login {email,password}      │
+│                          │ POST /auth/password/forgot {email}     │
+│                          │ POST /auth/password/reset {email,       │
+│                          │   otp_code,password,password_           │
+│                          │   confirmation}                        │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الرئيسية (Browse)        │ GET /customer/laundries?lat=&lng=&q=   │
+│ + Search أقرب مغسلة      │   &category_id=&open_now=&radius_km=   │
+│                          │ → مرتبة بالمسافة، distance_km في الرد │
+│                          │ GET /customer/categories               │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تفاصيل مغسلة             │ GET /customer/laundries/{id}           │
+│ (خدمات/أسعار/عروض/zones) │ → services+prices+extras+offers+zones  │
+├──────────────────────────┼────────────────────────────────────────┤
+│ إنشاء طلب جديد           │ POST /customer/orders                  │
+│ (اختيار خدمات+إضافات)   │ {laundry_id, pickup_address_id,         │
+│                          │  delivery_address_id, items[],          │
+│                          │  extras[], scheduled_at?}               │
+│                          │ → platform_fee أونلاين + cash_amount_due│
+├──────────────────────────┼────────────────────────────────────────┤
+│ إكمال بيانات الطلب       │ نفس POST /customer/orders — الـ         │
+│ (عنوان/موعد/ملاحظات)     │ addresses من GET /addresses            │
+├──────────────────────────┼────────────────────────────────────────┤
+│ ملخص/سلة الطلب           │ client-side بس — items+extras+fees     │
+│                          │ الإجمالي من رد إنشاء الطلب             │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تأكيد/نجاح الطلب         │ رد POST /customer/orders               │
+│                          │ → order id + status=pending_payment    │
+│                          │ → ادفع platform_fee عبر webhook لاحقاً │
+├──────────────────────────┼────────────────────────────────────────┤
+│ طلباتي (قائمة)           │ GET /customer/orders                   │
+│                          │ → فلترة بالحالة client-side أو ?status │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تفاصيل طلب سابق           │ GET /customer/orders/{id}              │
+│ + زرار "متابعة الطلب"    │ + اشتراك Reverb private-order.{id}     │
+│                          │ (شاشة جاهزة — tracking endpoint تحت)  │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تتبع طلب (live)          │ GET /customer/orders/{id}/tracking     │
+│                          │ → timeline + driver location           │
+│                          │ → Reverb: OrderStatusChanged +         │
+│                          │   DriverLocationUpdated                │
+├──────────────────────────┼────────────────────────────────────────┤
+│ إلغاء طلب                │ POST /customer/orders/{id}/cancel      │
+│                          │ {reason?} — حالات 1-4 بس، 409 بعدها    │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تقييم بعد التسليم        │ POST /orders/{id}/rate                 │
+│                          │ GET /orders/{id}/ratings               │
+├──────────────────────────┼────────────────────────────────────────┤
+│ شكوى / دعم               │ POST /orders/{id}/complaints           │
+│                          │ GET /customer/complaints               │
+│                          │ GET/POST /customer/support/tickets     │
+│                          │ POST /customer/support/tickets/{id}/   │
+│                          │   messages                             │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الإشعارات                │ GET /customer/notifications            │
+│                          │ POST /customer/notifications/{id}/read │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الملف الشخصي              │ GET/PATCH /auth/me                    │
+│                          │ GET/POST/PATCH/DELETE /addresses       │
+│                          │ POST/DELETE /auth/devices             │
+│                          │ GET /policies + POST /policies/{slug}/│
+│                          │   accept                               │
+└──────────────────────────┴────────────────────────────────────────┘
+
+DRIVER APP:
+┌──────────────────────────┬────────────────────────────────────────┐
+│ الشاشة                   │ الـ endpoints                          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تسجيل/دخول              │ نفس auth endpoints (role=driver)       │
+├──────────────────────────┼────────────────────────────────────────┤
+│ رفع المستندات            │ GET/POST /driver/documents             │
+│ (هوية/رخصة/تأمين/سيارة)  │ DELETE /driver/documents/{id}          │
+│                          │ → admin يعتمد → status=approved        │
+├──────────────────────────┼────────────────────────────────────────┤
+│ حالة التوفر              │ PUT /driver/availability               │
+│ (online/offline)         │ {is_available} — يتطلب مستندات معتمدة │
+├──────────────────────────┼────────────────────────────────────────┤
+│ عروض المهام              │ GET /driver/jobs                       │
+│ (قريبة منه)              │ POST /driver/jobs/{offer}/accept|reject│
+│                          │ → العروض بتنتهي — حدّث polling        │
+├──────────────────────────┼────────────────────────────────────────┤
+│ المهمة النشطة — Pickup   │ POST /driver/location {lat,lng}        │
+│                          │ → كل ~30s طول en_route/arrived         │
+│                          │ POST /driver/assignments/{id}/pickup   │
+│                          │ {pickup_code, cash_collected}          │
+│                          │ PATCH /driver/assignments/{id}/status  │
+│                          │ → en_route → arrived                   │
+├──────────────────────────┼────────────────────────────────────────┤
+│ المهمة النشطة — Delivery │ نفس /location ping                     │
+│                          │ POST /driver/assignments/{id}/deliver  │
+│                          │ POST /driver/assignments/{id}/handover │
+│                          │ → تسليم الكاش للمغسلة                  │
+│                          │ POST /driver/assignments/{id}/         │
+│                          │   trip-fee-confirmation (5 SAR كاش)    │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الأرباح/المحفظة           │ من الـ assignments + wallet            │
+│                          │ (trip_fee_snapshot flat لكل leg)       │
+└──────────────────────────┴────────────────────────────────────────┘
+
+LAUNDRY PANEL (role=laundry — owner + staff):
+┌──────────────────────────┬────────────────────────────────────────┐
+│ الشاشة                   │ الـ endpoints                          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ البروفايل                │ GET/PATCH /laundry/profile             │
+│ (بيانات المغسلة)          │                                        │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الخدمات والأسعار         │ CRUD /laundry/services                 │
+│                          │ CRUD /laundry/services/{id}/prices     │
+│                          │ (مصفوفة service × garment_type)        │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الإضافات والعروض         │ CRUD /laundry/extras | /laundry/offers │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الموظفين                 │ CRUD /laundry/staff                    │
+│ (owner بس)               │ → permissions JSON لكل موظف           │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الطلبات الواردة          │ GET /laundry/orders                    │
+│                          │ POST /laundry/orders/{id}/accept|reject│
+├──────────────────────────┼────────────────────────────────────────┤
+│ دورة الغسيل              │ POST /laundry/orders/{id}/cycle        │
+│ washing→ironing→ready    │ POST /laundry/orders/{id}/receipt      │
+│                          │ → actuals → price adjustments          │
+│                          │ GET /laundry/orders/{id}/adjustments   │
+│                          │ POST /laundry/orders/{id}/adjustments  │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تأكيد استلام trip_fee    │ POST /laundry/assignments/{id}/        │
+│                          │   trip-fee-paid                        │
+└──────────────────────────┴────────────────────────────────────────┘
+
+ADMIN PANEL (ويب — role=admin، حساب واحد):
+┌──────────────────────────┬────────────────────────────────────────┐
+│ الشاشة                   │ الـ endpoints                          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ المستخدمين               │ GET /admin/users | /{user}             │
+│                          │ PATCH /{user} | /{user}/status         │
+│                          │ DELETE /{user} (soft)                  │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الموافقة على مغاسل       │ GET /admin/laundries                   │
+│                          │ PATCH /{laundry}/approve|reject        │
+├──────────────────────────┼────────────────────────────────────────┤
+│ السائقين + مستنداتهم     │ GET /admin/drivers | /{driver}         │
+│                          │ GET /admin/driver-documents/{id}/file  │
+│                          │ POST /admin/driver-documents/{id}/     │
+│                          │   approve|reject                       │
+│                          │ PATCH /admin/drivers/{id}/status       │
+├──────────────────────────┼────────────────────────────────────────┤
+│ إعادة تعيين سائق        │ POST /admin/orders/{order}/reassign    │
+├──────────────────────────┼────────────────────────────────────────┤
+│ المدفوعات (payouts)      │ GET /admin/payouts                     │
+│                          │ POST /admin/payouts/{id}/mark-paid|    │
+│                          │   mark-failed                          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الشكاوى                  │ GET /admin/complaints                  │
+│                          │ PATCH /{id}/resolve|reject             │
+├──────────────────────────┼────────────────────────────────────────┤
+│ التقارير                 │ GET /admin/reports/daily               │
+│                          │ ?date= | ?from=&to= | ?scope=          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الإعدادات                │ GET /admin/settings                    │
+│ (super admin بس)         │ PATCH /admin/settings/{key}            │
+│                          │ → platform.fee | driver.trip_fee | ... │
+├──────────────────────────┼────────────────────────────────────────┤
+│ مناطق التوصيل            │ CRUD /admin/zones                      │
+│                          │ PATCH /admin/zones/{id}/delivery-fees  │
+├──────────────────────────┼────────────────────────────────────────┤
+│ سجل التدقيق              │ GET /admin/audit-logs                  │
+│                          │ → كل العمليات الحساسة مسجلة            │
+├──────────────────────────┼────────────────────────────────────────┤
+│ المحتوى                  │ GET /faqs | /policies (public)         │
+│                          │ GET /config (public settings بس)      │
+└──────────────────────────┴────────────────────────────────────────┘
 
 ---------------------------------------------------------------------
 1) البنية العامة
@@ -12,38 +200,47 @@ Base URL: https://{domain}/api/v1 | Auth: Sanctum Bearer token
 - Token من login/register response → تخزين آمن (flutter_secure_storage)
 - كل الـ responses مغلفة: collections في `data`، errors بـ 422/403/409
 - rtl: التطبيق عربي (فيه name_ar/name_en في الكتالوج — اللغة من user.locale)
+- login مفيهوش role picker — الـ token بيرجع roles من الـ DB مباشرة
+- register بيطلب role (customer|driver|laundry) — شاشة اختيار دور قبل الفورم
 
 ---------------------------------------------------------------------
 2) Auth & Identity
 ---------------------------------------------------------------------
-- POST /auth/otp/send {phone} → كود على SMS/Email
-- POST /auth/otp/verify {phone, code} → user + token
+- POST /auth/otp/send {email, purpose: register|reset_password|verify_email}
+  → مفيش otp/verify endpoint — الكود بيتبعت جوه register أو reset
 - POST /auth/register {name,email,password,password_confirmation,otp_code,role,locale?,phone?}
-  → role إلزامي وإحدى 3 قيم بس: customer | driver | laundry
-  → login مفيهوش role — الـ token بيرجع role المستخدم من الـ DB مباشرة
-  → مفيش تسجيل admin — حساب الـ super admin واحد بيتعمل يدوياً
+  → role إلزامي: customer | driver | laundry (admin مرفوض)
+- POST /auth/login {email,password} → {user{roles}, token}
+- POST /auth/logout | GET /auth/me | PATCH /auth/me
+- POST /auth/password/forgot {email} → يبعت OTP على الإيميل
+- POST /auth/password/reset {email, otp_code, password, password_confirmation}
+  → الـ OTP بييجي من /auth/otp/send {purpose: reset_password} أو forgot
 - العناوين: GET/POST /addresses + PATCH/DELETE /addresses/{id}
-- الأجهزة: POST /devices {fcm_token, platform: ios|android|web, device_id?}
+- الأجهزة: POST /auth/devices {fcm_token, platform: ios|android|web, device_id?}
+  DELETE /auth/devices/{id}
   → سجّل الـ FCM token بعد كل login + عند refresh
-- Rate limits: OTP endpoints عليها throttle — اعرض retry-after
+- Rate limits: OTP 3/15min · login 5/min — اعرض retry-after
 
 ---------------------------------------------------------------------
-3) Customer App — الشاشات والـ endpoints
+3) Customer App — تفاصيل إضافية
 ---------------------------------------------------------------------
-- Browse: GET /laundries?lat=&lng= (ترتيب بالمسافة — ابعت موقع المستخدم)
-  GET /laundries/{id} → خدمات + أسعار + عروض + zones
+- Browse: GET /customer/laundries?lat=&lng= (ترتيب بالمسافة)
+  + q= بحث بالاسم | category_id | open_now | radius_km | per_page
+  → من غير lat/lng بيرتب بـ rating_avg
 - Create order: POST /customer/orders — cash model v0.2:
-  * العميل يدفع platform_fee بس أونلاين (default 3 SAR)
+  * العميل يدفع platform_fee بس أونلاين (default 3 SAR — من /config)
   * cash_amount_due = الباقي كاش للسائق — اعرضه بوضوح في الـ UI
 - Orders: GET /customer/orders | GET /customer/orders/{id}
 - Cancel: POST /customer/orders/{id}/cancel {reason?}
   → متاح بس في الحالات 1-4 (pending_payment → laundry_accepted)
   → 409 = الحالة عدّت — اخفي زرار الإلغاء من pickup_in_transit
 - Tracking: GET /customer/orders/{id}/tracking (fallback polling)
-- Rating: بعد delivered — POST /orders/{order}/ratings
-- Complaints: POST /customer/complaints | support tickets
-- Notifications: GET /notifications (in-app list)
-- Public: GET /config (إعدادات عامة) | GET /faqs | GET /policies
+- Rating: بعد delivered — POST /orders/{order}/rate
+- Complaints: POST /orders/{order}/complaints | GET /customer/complaints
+- Support: GET/POST /customer/support/tickets + messages
+- Notifications: GET /customer/notifications + /{id}/read
+- Price adjustments: POST /orders/{order}/adjustments/{adj}/approve|reject
+- Public: GET /config | GET /faqs | GET /policies | GET /customer/categories
 
 ---------------------------------------------------------------------
 4) Realtime — Laravel Reverb (Pusher protocol)
@@ -54,8 +251,10 @@ Base URL: https://{domain}/api/v1 | Auth: Sanctum Bearer token
   body: { socket_id, channel_name: "private-order.{order_id}" }
   Bearer token زي باقي الـ API — لو 403 = مش مشترك في الطلب
 - اشترك في private-order.{order_id} لكل طلب نشط
+  (العميل + المغسلة + السائق + الأدمن كلهم مشتركين)
 - Events:
-  * OrderStatusChanged → حدّث شريط الحالات (12 حالة)
+  * OrderStatusChanged → {from_status, to_status, actor_role}
+    → حدّث شريط الحالات (12 حالة) + تفاصيل الطلب
   * DriverLocationUpdated → {leg, lat, lng, recorded_at}
     ⚠️ lat/lng = null إلا في pickup_in_transit/out_for_delivery
        → اعرض "السائق في الطريق" من غير إحداثيات في الحالات التانية
@@ -64,23 +263,26 @@ Base URL: https://{domain}/api/v1 | Auth: Sanctum Bearer token
 - أوقف الاشتراك لما is_terminal = true (delivered/cancelled/returned)
 
 ---------------------------------------------------------------------
-5) Driver App — الشاشات والـ endpoints
+5) Driver App — تفاصيل إضافية
 ---------------------------------------------------------------------
-- Documents: رفع رخصة/هوية/تأمين → admin approval مطلوب قبل التفعيل
-- Availability: PATCH /driver/availability (online/offline)
+- Documents: GET/POST /driver/documents {type, file, expires_at?}
+  DELETE /driver/documents/{id} (pending/rejected بس)
+  → admin يعتمد من /admin/driver-documents — مفيش self-approve
+- Availability: PUT /driver/availability {is_available}
+  → 422 لو المستندات مش كلها approved
 - Job offers: GET /driver/jobs → POST /driver/jobs/{offer}/accept|reject
-  → عروض بتنتهي (offer_expiry_minutes) — حدّث القائمة polling أو realtime
+  → عروض بتنتهي (expiry) — حدّث القائمة polling أو realtime
 - Location ping: POST /driver/location {lat, lng}
   → ابعت كل ~30 ثانية طول ما فيه assignment en_route/arrived
   → السيرفر يرفض أسرع من 30s (422) — throttle عندك كمان
-- Pickup leg: POST /driver/assignments/{id}/pickup
+- Pickup leg: PATCH /driver/assignments/{id}/status (en_route/arrived)
+  POST /driver/assignments/{id}/pickup
   {pickup_code, cash_collected} — الكود من العميل (6 أرقام)
   → cash_collected = المبلغ الكاش اللي استلمته من العميل
-- Delivery leg: POST /driver/assignments/{id}/deliver
-  → تأكيد التسليم (signature/photo لو في الـ contract)
 - Handover: POST /driver/assignments/{id}/handover — تسليم الكاش للمغسلة
-- Trip fee: تأكيد استلام 5 SAR كاش من المغسلة
-  POST /driver/assignments/{id}/trip-fee-confirmation
+- Delivery leg: POST /driver/assignments/{id}/deliver
+- Trip fee: POST /driver/assignments/{id}/trip-fee-confirmation
+  → تأكيد استلام 5 SAR كاش من المغسلة
 - Earnings: من الـ assignments — trip_fee_snapshot flat (مش kg/km)
 - Navigation: Google Maps intent للعميل title/address من الـ order
 
@@ -88,10 +290,10 @@ Base URL: https://{domain}/api/v1 | Auth: Sanctum Bearer token
 6) FCM Push
 ---------------------------------------------------------------------
 - google-services.json → android/app/ (ملف لكل تطبيق)
-- firebase_messaging: getToken → POST /devices عند login/refresh
+- firebase_messaging: getToken → POST /auth/devices عند login/refresh
 - onTokenRefresh → re-register
 - الإشعارات بتغطي: order status, job offers, ratings, complaints, payouts
-- في-app notifications كمان موجودة (GET /notifications)
+- في-app notifications كمان موجودة (GET /customer/notifications)
 
 ---------------------------------------------------------------------
 7) حالات الطلب (12) — للـ UI status bar
@@ -108,5 +310,6 @@ awaiting_delivery_driver → out_for_delivery → delivered
 - العميل يدفع platform_fee أونلاين بس (3 SAR default — من /config)
 - الباقي cash_amount_due كاش للسائق — توضحه في تأكيد الطلب
 - السائق ياخد trip_fee 5 SAR كاش من المغسلة لكل leg
+- المغسلة تأكد استلام trip_fee → /laundry/assignments/{id}/trip-fee-paid
 - مفيش خصم من محفظة العميل — ده cash-flow record بس
 =====================================================================
