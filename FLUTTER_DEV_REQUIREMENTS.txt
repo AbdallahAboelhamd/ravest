@@ -33,6 +33,11 @@ CUSTOMER APP:
 │                          │ → مرتبة بالمسافة، distance_km في الرد │
 │                          │ GET /customer/categories               │
 ├──────────────────────────┼────────────────────────────────────────┤
+│ المغاسل المفضلة (أعلى    │ GET /customer/favorites                │
+│ الرئيسية — كاروسيل)      │ POST /customer/favorites {laundry_id}  │
+│                          │ DELETE /customer/favorites/{laundry_id}│
+│                          │ → is_favorite=true في browse/show       │
+├──────────────────────────┼────────────────────────────────────────┤
 │ تفاصيل مغسلة             │ GET /customer/laundries/{id}           │
 │ (خدمات/أسعار/عروض/zones) │ → services+prices+extras+offers+zones  │
 ├──────────────────────────┼────────────────────────────────────────┤
@@ -70,20 +75,32 @@ CUSTOMER APP:
 │ تقييم بعد التسليم        │ POST /orders/{id}/rate                 │
 │                          │ GET /orders/{id}/ratings               │
 ├──────────────────────────┼────────────────────────────────────────┤
-│ شكوى / دعم               │ POST /orders/{id}/complaints           │
+│ شاشة الدعم               │ POST /customer/support/tickets        │
+│ (مواعيد/دفع = FAQ cats)  │   {subject,category,priority?,message}│
+│                          │ GET /customer/support/tickets[/{id}]  │
+│                          │ POST .../tickets/{id}/messages        │
+│                          │ → "ابدأ المحادثة مع الدعم"            │
+│                          │ GET /faqs → الأسئلة الشائعة +         │
+│                          │   مواعيد الاستلام/التوصيل + الدفع     │
+│                          │   (category filter — المحتوى من DB)    │
+│                          │ GET /policies → الشروط والخصوصية       │
+│                          │ POST /orders/{id}/complaints           │
 │                          │ GET /customer/complaints               │
-│                          │ GET/POST /customer/support/tickets     │
-│                          │ POST /customer/support/tickets/{id}/   │
-│                          │   messages                             │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ الإشعارات                │ GET /customer/notifications            │
 │                          │ POST /customer/notifications/{id}/read │
 ├──────────────────────────┼────────────────────────────────────────┤
-│ الملف الشخصي              │ GET/PATCH /auth/me                    │
+│ الملف الشخصي / حسابي     │ GET/PATCH /auth/me                    │
 │                          │ GET/POST/PATCH/DELETE /addresses       │
-│                          │ POST/DELETE /auth/devices             │
+│                          │ → شاشة "العناوين المحفوظة"             │
+│                          │ DELETE /auth/devices/{id}             │
 │                          │ GET /policies + POST /policies/{slug}/│
-│                          │   accept                               │
+│                          │   accept → "الشروط والخصوصية"          │
+│                          │ POST /auth/logout → زرار الخروج         │
+│                          │ PATCH /auth/me {locale} → لغة التطبيق  │
+│                          │ ❌ SMS — اتشال من الـ UI (email بس)   │
+│                          │ ❌ طرق الدفع/البطاقات — محجوبة على    │
+│                          │   قرار الـ PSP (مش متنفذة)            │
 └──────────────────────────┴────────────────────────────────────────┘
 
 DRIVER APP:
@@ -240,6 +257,11 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 - Support: GET/POST /customer/support/tickets + messages
 - Notifications: GET /customer/notifications + /{id}/read
 - Price adjustments: POST /orders/{order}/adjustments/{adj}/approve|reject
+- Favorites (المغاسل المفضلة):
+  GET /customer/favorites → قائمة المغاسل المفضلة (approved بس)
+  POST /customer/favorites {laundry_id} → إضافة (idempotent — 200 لو مكررة)
+  DELETE /customer/favorites/{laundry_id} → إزالة
+  → is_favorite=true بيرجع في GET /customer/laundries و /{id} للمسجل
 - Public: GET /config | GET /faqs | GET /policies | GET /customer/categories
 
 ---------------------------------------------------------------------

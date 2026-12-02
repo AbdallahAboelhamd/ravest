@@ -83,4 +83,22 @@ class Laundry extends Model
     {
         return $this->hasMany(Order::class);
     }
+
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class);
+    }
+
+    public function isFavoriteBy(?int $userId): bool
+    {
+        if ($userId === null) {
+            return false;
+        }
+
+        $favorites = $this->relationLoaded('favorites')
+            ? $this->favorites
+            : $this->favorites()->where('user_id', $userId)->get();
+
+        return $favorites->contains('user_id', $userId);
+    }
 }

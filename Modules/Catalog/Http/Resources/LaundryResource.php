@@ -26,6 +26,7 @@ class LaundryResource extends JsonResource
             'rating_avg' => $this->rating_avg,
             'rating_count' => $this->rating_count,
             'distance_km' => $this->when(isset($this->distance_km), fn () => round((float) $this->distance_km, 2)),
+            'is_favorite' => $this->when($request->user() !== null, fn () => $this->isFavoriteBy($request->user()->id)),
             'services' => ServiceResource::collection($this->whenLoaded('services')),
             'extras' => LaundryExtraResource::collection($this->whenLoaded('extras')),
             'offers' => OfferResource::collection($this->whenLoaded('offers')),

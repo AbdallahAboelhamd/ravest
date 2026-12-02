@@ -33,6 +33,7 @@ class CustomerCatalogController extends Controller
                     $active->whereNull('ends_at')->orWhere('ends_at', '>=', now('UTC'));
                 }),
                 'serviceZones' => fn (Relation $zones) => $zones->where('is_active', true),
+                'favorites' => fn (Relation $favorites) => $favorites->where('user_id', $request->user()?->id ?? 0),
             ]);
 
         if (isset($filters['q'])) {
@@ -79,6 +80,7 @@ class CustomerCatalogController extends Controller
                     $active->whereNull('ends_at')->orWhere('ends_at', '>=', now('UTC'));
                 }),
             'serviceZones' => fn (Relation $zones) => $zones->where('is_active', true),
+            'favorites' => fn (Relation $favorites) => $favorites->where('user_id', request()->user()?->id ?? 0),
         ]);
 
         return new LaundryResource($laundry);

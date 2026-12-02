@@ -73,11 +73,15 @@ Rate limit: 3 محاولات / 15 دقيقة لكل email+IP.
 | GET | `/customer/laundries` | تصفح المغاسل — geo-sort |
 | GET | `/customer/laundries/{laundry}` | تفاصيل مغسلة |
 | GET | `/customer/categories` | التصنيفات |
+| GET | `/customer/favorites` | المغاسل المفضلة (auth) |
+| POST | `/customer/favorites` | إضافة مفضلة `{laundry_id}` (idempotent) |
+| DELETE | `/customer/favorites/{laundry}` | إزالة مفضلة |
 
 `GET /customer/laundries` query params:
 `q` بحث · `category_id` · `lat`+`lng` (يفعّلان المسافة) · `radius_km` · `open_now` · `per_page`
 
-`LaundryResource` fields: `id, name_ar, name_en, slug, logo, phone, email, address_line, lat, lng, working_hours, is_open, status, rating_avg, rating_count, distance_km, services, extras, offers, service_zones`
+`LaundryResource` fields: `id, name_ar, name_en, slug, logo, phone, email, address_line, lat, lng, working_hours, is_open, status, rating_avg, rating_count, distance_km, is_favorite, services, extras, offers, service_zones`
+(`is_favorite` بيظهر للمستخدمين المسجلين بس)
 
 ### Laundry Panel (auth + laundry staff)
 

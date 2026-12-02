@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Catalog\Http\Controllers\AdminLaundryController;
 use Modules\Catalog\Http\Controllers\AdminServiceZoneController;
 use Modules\Catalog\Http\Controllers\CustomerCatalogController;
+use Modules\Catalog\Http\Controllers\FavoriteLaundryController;
 use Modules\Catalog\Http\Controllers\LaundryExtraController;
 use Modules\Catalog\Http\Controllers\LaundryOfferController;
 use Modules\Catalog\Http\Controllers\LaundryProfileController;
@@ -59,6 +60,10 @@ Route::middleware('throttle:catalog-public')->prefix('customer')->group(function
 });
 
 Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('customer/favorites', [FavoriteLaundryController::class, 'index'])->name('customer.favorites.index');
+    Route::post('customer/favorites', [FavoriteLaundryController::class, 'store'])->name('customer.favorites.store');
+    Route::delete('customer/favorites/{laundry}', [FavoriteLaundryController::class, 'destroy'])->name('customer.favorites.destroy');
+
     Route::get('laundry/profile', [LaundryProfileController::class, 'show'])->name('laundry.profile.show');
     Route::patch('laundry/profile', [LaundryProfileController::class, 'update'])->name('laundry.profile.update');
 
