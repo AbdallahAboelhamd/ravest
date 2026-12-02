@@ -80,6 +80,39 @@ class DriverController extends Controller
         ]];
     }
 
+    public function earnings(DriverJobsIndexRequest $request): array
+    {
+        $driver = Driver::query()->where('user_id', $request->user()->id)->firstOrFail();
+
+        $completed = $driver->assignments()->where('status', DriverAssignmentStatus::Completed->value);
+        $sum = fn ($query): string => number_format((float) $query->sum('trip_fee_snapshot'), 2, '.', '');
+
+        $recent = (clone $completed)->with('order')->latest('completed_at')->latest('id')->limit(10)->get()
+            ->map(fn (DriverAssignment $a): array => [
+                'id' => $a->id,
+                'order_number' => $a->order?->order_number,
+                'leg' => $a->leg->value,
+                'amount' => $a->trip_fee_snapshot,
+                'completed_at' => $a->completed_at?->toIso8601String(),
+            ])->all();
+
+        return ['data' => [
+            // Cash model: the driver keeps leg fees in cash at pickup — there
+            // is no platform-held balance, so "available" = lifetime earned.
+            'balance_available' => $sum(clone $completed),
+            'earnings' => [
+                'today' => $sum((clone $completed)->whereDate('completed_at', today())),
+                'week' => $sum((clone $completed)->where('completed_at', '>=', now()->startOfWeek())),
+                'month' => $sum((clone $completed)->where('completed_at', '>=', now()->startOfMonth())),
+                'total' => $sum(clone $completed),
+            ],
+            'avg_trip_fare' => number_format((float) ((clone $completed)->avg('trip_fee_snapshot') ?? 0), 2, '.', ''),
+            // Completed orders = distinct orders (each order has 2 legs).
+            'completed_orders' => (clone $completed)->distinct()->count('order_id'),
+            'recent_transactions' => $recent,
+        ]];
+    }
+
     public function jobs(DriverJobsIndexRequest $request): AnonymousResourceCollection
     {
         $driver = Driver::query()->where('user_id', $request->user()->id)->firstOrFail();

@@ -248,6 +248,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | GET | `/driver/jobs` | عروض المهام المعلقة (`sent` + غير منتهية) |
 | GET | `/driver/assignments` | مهامي — `?scope=active` (assigned/en_route/arrived) · `?scope=completed` · افتراضياً الكل |
 | GET | `/driver/stats` | إحصائيات الرئيسية: availability, rating, completed/active counts, available_offers, today/total earnings |
+| GET | `/driver/earnings` | صفحة الأرباح: `balance_available` (كاش model — الفلوس كاش في إيد السائق) + `earnings{today,week,month,total}` + `avg_trip_fare` + `completed_orders` (distinct orders) + `recent_transactions` (آخر 10 legs مكتملة) |
 | POST | `/driver/jobs/{offer}/accept` | قبول عرض → assignment |
 | POST | `/driver/jobs/{offer}/reject` | رفض عرض |
 | PUT | `/driver/availability` | online/offline — يتطلب كل المستندات required معتمدة |

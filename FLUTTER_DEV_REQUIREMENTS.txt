@@ -144,9 +144,12 @@ DRIVER APP:
 │                          │ POST /driver/assignments/{id}/deliver  │
 │                          │ → السائق خلص — مفيش trip-fee steps      │
 ├──────────────────────────┼────────────────────────────────────────┤
-│ الأرباح                   │ من الـ assignments                     │
-│                          │ (trip_fee_snapshot = رسوم المنطقة      │
-│                          │  pickup_fee/delivery_fee لكل leg)      │
+│ الأرباح — صفحة "أرباحي"  │ GET /driver/earnings                    │
+│                          │ → balance_available (كاش model: الفلوس │
+│                          │   كاش في إيده — مفيش سحب من المنصة)     │
+│                          │ → earnings {today|week|month|total}     │
+│                          │ → avg_trip_fare + completed_orders      │
+│                          │ → recent_transactions (آخر 10 legs)     │
 └──────────────────────────┴────────────────────────────────────────┘
 
 LAUNDRY PANEL (role=laundry — owner + staff):
@@ -322,8 +325,11 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 - Home/stats: GET /driver/stats → {availability, rating_avg, rating_count,
   completed_orders, active_assignments, available_offers,
   today_earnings, total_earnings} — للبانر + 3 مربعات
-- Assignments: GET /driver/assignments?scope=active|الكل
-  → "الطلبات اللي وصلت" + السجل — orderpayload فيه العناوين +
+- Assignments: GET /driver/assignments?scope=active|completed|الكل
+  → "الطلبات اللي وصلت" + السجل — order payload فيه العناوين +
+- Earnings page: GET /driver/earnings → {balance_available,
+  earnings:{today,week,month,total}, avg_trip_fare, completed_orders,
+  recent_transactions[10]} — رصيد متاح = إجمالي المكتسب (كاش في إيده)
     cash_amount_due (الكاش اللي يحصله من العميل)
 - Navigation: Google Maps intent للعميل title/address من الـ order
 

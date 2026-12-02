@@ -141,4 +141,54 @@ class DriverHomeApiTest extends TestCase
         $this->assertCount(1, $res->json('data'));
         $this->assertSame($driver->id, $res->json('data.0.driver_id'));
     }
+
+    public function test_earnings_returns_balance_breakdown_average_and_recent(): void
+    {
+        [$user, $driver] = $this->driverUser();
+        $order = OrderFactory::new()->create();
+        $order2 = OrderFactory::new()->create();
+        $old = OrderFactory::new()->create();
+
+        DriverAssignmentFactory::new()->create([
+            'driver_id' => $driver->id, 'order_id' => $order->id,
+            'status' => DriverAssignmentStatus::Completed, 'completed_at' => now(), 'trip_fee_snapshot' => '8.00',
+        ]);
+        DriverAssignmentFactory::new()->create([
+            'driver_id' => $driver->id, 'order_id' => $order->id, 'leg' => AssignmentLeg::Delivery,
+            'status' => DriverAssignmentStatus::Completed, 'completed_at' => now(), 'trip_fee_snapshot' => '12.00',
+        ]);
+        DriverAssignmentFactory::new()->create([
+            'driver_id' => $driver->id, 'order_id' => $order2->id,
+            'status' => DriverAssignmentStatus::Completed, 'completed_at' => now()->subDays(40), 'trip_fee_snapshot' => '10.00',
+        ]);
+        DriverAssignmentFactory::new()->create([
+            'driver_id' => $driver->id, 'order_id' => $old->id,
+            'status' => DriverAssignmentStatus::Assigned,
+        ]);
+
+        $res = $this->actingAs($user)->getJson('/api/v1/driver/earnings')->assertOk();
+
+        $res->assertJsonPath('data.balance_available', '30.00')
+            ->assertJsonPath('data.earnings.today', '20.00')
+            ->assertJsonPath('data.earnings.week', '20.00')
+            ->assertJsonPath('data.earnings.month', '20.00')
+            ->assertJsonPath('data.earnings.total', '30.00')
+            ->assertJsonPath('data.avg_trip_fare', '10.00')
+            ->assertJsonPath('data.completed_orders', 2)
+            ->assertJsonCount(3, 'data.recent_transactions');
+        $this->assertSame('12.00', $res->json('data.recent_transactions.0.amount'));
+        $this->assertSame($order->order_number, $res->json('data.recent_transactions.0.order_number'));
+    }
+
+    public function test_earnings_empty_for_driver_without_completed_legs(): void
+    {
+        [$user] = $this->driverUser();
+
+        $this->actingAs($user)->getJson('/api/v1/driver/earnings')
+            ->assertOk()
+            ->assertJsonPath('data.balance_available', '0.00')
+            ->assertJsonPath('data.avg_trip_fare', '0.00')
+            ->assertJsonPath('data.completed_orders', 0)
+            ->assertJsonCount(0, 'data.recent_transactions');
+    }
 }
