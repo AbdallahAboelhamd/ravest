@@ -12,7 +12,7 @@ class AdminReassignDriverRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return ($this->user()?->can('drivers.reassign') ?? false) && $this->route('order') !== null;
+        return ($this->user()?->can('orders.reassign') ?? false) && $this->route('order') !== null;
     }
 
     /**

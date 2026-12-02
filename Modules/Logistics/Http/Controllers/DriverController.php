@@ -107,7 +107,7 @@ class DriverController extends Controller
 
     public function reassign(AdminReassignDriverRequest $request, Order $order, DispatchService $dispatch): DriverAssignmentResource
     {
-        $this->authorize('drivers.reassign');
+        $this->authorize('orders.reassign');
         $assignment = DriverAssignment::query()->where('order_id', $order->id)->findOrFail($request->validated('assignment_id'));
         $driver = Driver::query()->findOrFail($request->validated('driver_id'));
 
