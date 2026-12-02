@@ -246,6 +246,8 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | Method | Endpoint | الوظيفة |
 |---|---|---|
 | GET | `/driver/jobs` | عروض المهام المعلقة (`sent` + غير منتهية) |
+| GET | `/driver/assignments` | مهامي — `?scope=active` للنشطة فقط، افتراضياً الكل |
+| GET | `/driver/stats` | إحصائيات الرئيسية: availability, rating, completed/active counts, available_offers, today/total earnings |
 | POST | `/driver/jobs/{offer}/accept` | قبول عرض → assignment |
 | POST | `/driver/jobs/{offer}/reject` | رفض عرض |
 | PUT | `/driver/availability` | online/offline — يتطلب كل المستندات required معتمدة |

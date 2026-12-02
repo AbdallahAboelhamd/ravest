@@ -30,6 +30,55 @@ use Modules\Orders\Models\Order;
 
 class DriverController extends Controller
 {
+    public function assignments(DriverJobsIndexRequest $request): AnonymousResourceCollection
+    {
+        $driver = Driver::query()->where('user_id', $request->user()->id)->firstOrFail();
+
+        $query = $driver->assignments()
+            ->with('order.laundry')
+            ->latest('id');
+
+        if ($request->query('scope') === 'active') {
+            $query->whereIn('status', [
+                DriverAssignmentStatus::Assigned->value,
+                DriverAssignmentStatus::EnRoute->value,
+                DriverAssignmentStatus::Arrived->value,
+            ]);
+        }
+
+        return DriverAssignmentResource::collection($query->paginate($request->validated('per_page', 20)));
+    }
+
+    public function stats(DriverJobsIndexRequest $request): array
+    {
+        $driver = Driver::query()->where('user_id', $request->user()->id)->firstOrFail();
+
+        $assignments = $driver->assignments();
+
+        return ['data' => [
+            'availability' => $driver->availability,
+            'rating_avg' => $driver->rating_avg,
+            'rating_count' => $driver->rating_count,
+            'completed_orders' => (clone $assignments)->where('status', DriverAssignmentStatus::Completed->value)->count(),
+            'active_assignments' => (clone $assignments)->whereIn('status', [
+                DriverAssignmentStatus::Assigned->value,
+                DriverAssignmentStatus::EnRoute->value,
+                DriverAssignmentStatus::Arrived->value,
+            ])->count(),
+            'available_offers' => $driver->jobOffers()
+                ->where('status', 'sent')
+                ->where('expires_at', '>', now())
+                ->count(),
+            'today_earnings' => number_format((float) (clone $assignments)
+                ->where('status', DriverAssignmentStatus::Completed->value)
+                ->whereDate('completed_at', today())
+                ->sum('trip_fee_snapshot'), 2, '.', ''),
+            'total_earnings' => number_format((float) (clone $assignments)
+                ->where('status', DriverAssignmentStatus::Completed->value)
+                ->sum('trip_fee_snapshot'), 2, '.', ''),
+        ]];
+    }
+
     public function jobs(DriverJobsIndexRequest $request): AnonymousResourceCollection
     {
         $driver = Driver::query()->where('user_id', $request->user()->id)->firstOrFail();

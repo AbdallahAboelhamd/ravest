@@ -6,6 +6,8 @@ use Modules\Logistics\Http\Controllers\DriverDocumentController;
 
 Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
     Route::get('driver/jobs', [DriverController::class, 'jobs'])->name('driver.jobs.index');
+    Route::get('driver/assignments', [DriverController::class, 'assignments'])->name('driver.assignments.index');
+    Route::get('driver/stats', [DriverController::class, 'stats'])->name('driver.stats');
     Route::post('driver/jobs/{offer}/accept', [DriverController::class, 'acceptOffer'])->name('driver.jobs.accept');
     Route::post('driver/jobs/{offer}/reject', [DriverController::class, 'rejectOffer'])->name('driver.jobs.reject');
     Route::put('driver/availability', [DriverController::class, 'availability'])->name('driver.availability');

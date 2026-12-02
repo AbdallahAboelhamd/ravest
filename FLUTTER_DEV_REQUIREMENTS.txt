@@ -113,8 +113,17 @@ DRIVER APP:
 │ (هوية/رخصة/تأمين/سيارة)  │ DELETE /driver/documents/{id}          │
 │                          │ → admin يعتمد → status=approved        │
 ├──────────────────────────┼────────────────────────────────────────┤
-│ حالة التوفر              │ PUT /driver/availability               │
-│ (online/offline)         │ {is_available} — يتطلب مستندات معتمدة │
+│ الرئيسية — بانر الأرباح  │ GET /driver/stats                      │
+│ + زرار الاتصال           │ → today_earnings | total_earnings      │
+│                          │ → rating_avg | completed_orders         │
+│                          │ → available_offers | availability      │
+│ زرار "انت متصل الآن"     │ PUT /driver/availability {availability} │
+│ (online/offline)         │ → online يتطلب مستندات معتمدة          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الخريطة + الطلبات        │ GET /driver/jobs (العروض المتاحة)       │
+│ المتاحة/اللي وصلت        │ GET /driver/assignments?scope=active   │
+│                          │ → "استلام" = POST /driver/jobs/{id}/   │
+│                          │   accept                               │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ عروض المهام              │ GET /driver/jobs                       │
 │ (قريبة منه)              │ POST /driver/jobs/{offer}/accept|reject│
@@ -305,7 +314,12 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 - Delivery leg: POST /driver/assignments/{id}/deliver
 - Trip fee: POST /driver/assignments/{id}/trip-fee-confirmation
   → تأكيد استلام 5 SAR كاش من المغسلة
-- Earnings: من الـ assignments — trip_fee_snapshot flat (مش kg/km)
+- Home/stats: GET /driver/stats → {availability, rating_avg, rating_count,
+  completed_orders, active_assignments, available_offers,
+  today_earnings, total_earnings} — للبانر + 3 مربعات
+- Assignments: GET /driver/assignments?scope=active|الكل
+  → "الطلبات اللي وصلت" + السجل — orderpayload فيه العناوين +
+    cash_amount_due (الكاش اللي يحصله من العميل)
 - Navigation: Google Maps intent للعميل title/address من الـ order
 
 ---------------------------------------------------------------------
