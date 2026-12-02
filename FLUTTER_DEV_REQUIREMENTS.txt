@@ -18,7 +18,10 @@ Base URL: https://{domain}/api/v1 | Auth: Sanctum Bearer token
 ---------------------------------------------------------------------
 - POST /auth/otp/send {phone} → كود على SMS/Email
 - POST /auth/otp/verify {phone, code} → user + token
-- POST /auth/register | /auth/login | /auth/logout | GET /me | PATCH /me
+- POST /auth/register {name,email,password,password_confirmation,otp_code,role,locale?,phone?}
+  → role إلزامي وإحدى 3 قيم بس: customer | driver | laundry
+  → login مفيهوش role — الـ token بيرجع role المستخدم من الـ DB مباشرة
+  → مفيش تسجيل admin — حساب الـ super admin واحد بيتعمل يدوياً
 - العناوين: GET/POST /addresses + PATCH/DELETE /addresses/{id}
 - الأجهزة: POST /devices {fcm_token, platform: ios|android|web, device_id?}
   → سجّل الـ FCM token بعد كل login + عند refresh

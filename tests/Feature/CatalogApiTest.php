@@ -50,7 +50,7 @@ class CatalogApiTest extends TestCase
 
     public function test_laundry_owner_cannot_create_a_service_price_for_another_laundry(): void
     {
-        $owner = $this->userWithRole(UserRole::LaundryOwner);
+        $owner = $this->userWithRole(UserRole::Laundry);
         $firstLaundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
         $secondLaundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
         $service = ServiceFactory::new()->create(['laundry_id' => $firstLaundry->id, 'unit' => 'kg']);
@@ -79,9 +79,9 @@ class CatalogApiTest extends TestCase
 
     public function test_laundry_staff_without_staff_manage_cannot_change_staff_permissions(): void
     {
-        $owner = $this->userWithRole(UserRole::LaundryOwner);
+        $owner = $this->userWithRole(UserRole::Laundry);
         $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
-        $staffUser = $this->userWithRole(UserRole::LaundryStaff);
+        $staffUser = $this->userWithRole(UserRole::Laundry);
         $staff = LaundryStaff::factory()->create([
             'laundry_id' => $laundry->id,
             'user_id' => $staffUser->id,
@@ -108,7 +108,7 @@ class CatalogApiTest extends TestCase
 
     public function test_duplicate_null_garment_type_prices_are_rejected_for_kg_services(): void
     {
-        $owner = $this->userWithRole(UserRole::LaundryOwner);
+        $owner = $this->userWithRole(UserRole::Laundry);
         $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
         $service = ServiceFactory::new()->create(['laundry_id' => $laundry->id, 'unit' => 'kg']);
         $this->actingAs($owner)->postJson("/api/v1/laundry/services/{$service->id}/prices", [
@@ -130,7 +130,7 @@ class CatalogApiTest extends TestCase
     public function test_approval_requires_permission_and_records_the_approved_event(): void
     {
         $laundry = LaundryFactory::new()->create(['status' => 'pending']);
-        $user = $this->userWithPermission(UserRole::AdminStaff, 'laundries.approve');
+        $user = $this->userWithPermission(UserRole::Admin, 'laundries.approve');
         Event::fake([LaundryApproved::class]);
 
         $response = $this->actingAs($user)->patchJson("/api/v1/admin/laundries/{$laundry->id}/approve");

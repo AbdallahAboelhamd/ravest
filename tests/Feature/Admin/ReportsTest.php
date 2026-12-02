@@ -46,14 +46,14 @@ class ReportsTest extends AdminTestCase
         $customer = $this->userWithRole(UserRole::Customer);
         $this->actingAs($customer)->getJson('/api/v1/admin/reports/daily')->assertForbidden();
 
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'reports.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'reports.view');
         $this->actingAs($viewer)->getJson('/api/v1/admin/reports/daily')->assertOk();
     }
 
     public function test_daily_report_returns_the_aggregated_platform_row(): void
     {
         $this->seedOneDay();
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'reports.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'reports.view');
 
         $response = $this->actingAs($viewer)
             ->getJson('/api/v1/admin/reports/daily?date='.self::DATE.'&scope=platform')
@@ -72,7 +72,7 @@ class ReportsTest extends AdminTestCase
     public function test_laundry_and_zone_scopes_are_included_when_asked(): void
     {
         $this->seedOneDay();
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'reports.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'reports.view');
 
         $scopes = $this->actingAs($viewer)
             ->getJson('/api/v1/admin/reports/daily?date='.self::DATE)
@@ -91,7 +91,7 @@ class ReportsTest extends AdminTestCase
     {
         $this->seedOneDay();
         Artisan::call('stats:aggregate-daily', ['--date' => '2026-02-11']);
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'reports.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'reports.view');
 
         $dates = $this->actingAs($viewer)
             ->getJson('/api/v1/admin/reports/daily?from=2026-02-10&to=2026-02-11&scope=platform')

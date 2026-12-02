@@ -34,7 +34,7 @@ class OrderTrackingTest extends OrderTestCase
         $order = Order::factory()->create(['customer_id' => $customer->id, 'status' => OrderStatus::Washing]);
         OrderStatusHistory::create([
             'order_id' => $order->id, 'from_status' => 'picked_up', 'to_status' => 'washing',
-            'actor_role' => 'laundry_staff', 'note' => null,
+            'actor_role' => 'laundry', 'note' => null,
         ]);
 
         $response = $this->actingAs($customer)->getJson("/api/v1/customer/orders/{$order->id}");

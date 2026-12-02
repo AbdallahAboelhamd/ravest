@@ -182,7 +182,7 @@ class DriverOperationsService
                 $locked->update(['status' => DriverAssignmentStatus::Completed, 'completed_at' => now(), 'trip_fee_paid_at' => now()]);
                 Event::dispatch(new DriverLegCompleted($locked->id, $locked->order_id, $locked->driver_id, $locked->leg->value, $this->earnings->calculate($locked)));
             }
-            $this->stateMachine->transition($locked->order_id, OrderStatus::PickedUp, new Actor(ActorRole::LaundryStaff, $staffId), 'Laundry confirmed receipt');
+            $this->stateMachine->transition($locked->order_id, OrderStatus::PickedUp, new Actor(ActorRole::Laundry, $staffId), 'Laundry confirmed receipt');
             $locked->update(['is_active' => null]);
 
             return $pickup->refresh();

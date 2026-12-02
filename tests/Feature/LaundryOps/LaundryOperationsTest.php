@@ -103,7 +103,7 @@ class LaundryOperationsTest extends OrderTestCase
 
     private function laundryStaff(): array
     {
-        $user = $this->userWithRole(UserRole::LaundryStaff);
+        $user = $this->userWithRole(UserRole::Laundry);
         $laundry = Laundry::factory()->create();
         LaundryStaff::factory()->create(['user_id' => $user->id, 'laundry_id' => $laundry->id, 'permissions' => ['orders.manage']]);
 

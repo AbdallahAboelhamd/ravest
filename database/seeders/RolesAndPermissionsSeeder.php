@@ -13,6 +13,8 @@ class RolesAndPermissionsSeeder extends Seeder
     /**
      * Permissions per docs/module-contracts.md §8.
      * guard_name = 'web' for all roles/permissions (Sanctum-compatible).
+     * Only the admin role holds permissions — customer/driver/laundry
+     * access is governed by ownership policies, not spatie permissions.
      */
     private const PERMISSIONS = [
         'orders.view', 'orders.cancel', 'orders.reassign', 'orders.refund',
@@ -29,16 +31,6 @@ class RolesAndPermissionsSeeder extends Seeder
         'audit.view',
     ];
 
-    /** admin_staff gets a scoped subset — full list per contracts can be tuned later. */
-    private const ADMIN_STAFF_PERMISSIONS = [
-        'orders.view', 'orders.reassign', 'orders.refund',
-        'laundries.view', 'drivers.view', 'users.view',
-        'payouts.view', 'payouts.mark_paid',
-        'commissions.view', 'commissions.edit',
-        'complaints.view', 'complaints.manage',
-        'support.manage', 'settings.view', 'reports.view', 'audit.view',
-    ];
-
     public function run(): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -50,16 +42,24 @@ class RolesAndPermissionsSeeder extends Seeder
         $admin = Role::findOrCreate(UserRole::Admin->value, 'web');
         $admin->syncPermissions(self::PERMISSIONS);
 
-        $adminStaff = Role::findOrCreate(UserRole::AdminStaff->value, 'web');
-        $adminStaff->syncPermissions(self::ADMIN_STAFF_PERMISSIONS);
-
-        foreach ([
-            UserRole::Customer,
-            UserRole::Driver,
-            UserRole::LaundryOwner,
-            UserRole::LaundryStaff,
-        ] as $role) {
+        foreach ([UserRole::Customer, UserRole::Driver, UserRole::Laundry] as $role) {
             Role::findOrCreate($role->value, 'web');
         }
+
+        // Migrate users off retired roles (laundry_owner/laundry_staff -> laundry, admin_staff -> admin).
+        $roleMap = ['laundry_owner' => 'laundry', 'laundry_staff' => 'laundry', 'admin_staff' => 'admin'];
+        foreach ($roleMap as $old => $new) {
+            $oldRole = Role::where('name', $old)->where('guard_name', 'web')->first();
+            $newRole = Role::where('name', $new)->where('guard_name', 'web')->first();
+            if ($oldRole === null || $newRole === null) {
+                continue;
+            }
+            $oldRole->users()->syncWithoutDetaching([$newRole->id]);
+            $oldRole->users()->detach($oldRole->id);
+        }
+
+        // Remove roles retired by the 4-role model.
+        $valid = array_map(fn (UserRole $role): string => $role->value, UserRole::cases());
+        Role::where('guard_name', 'web')->whereNotIn('name', $valid)->delete();
     }
 }

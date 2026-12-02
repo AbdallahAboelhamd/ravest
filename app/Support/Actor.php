@@ -28,7 +28,7 @@ final readonly class Actor
 
     public static function laundryStaff(int $userId): self
     {
-        return new self(ActorRole::LaundryStaff, $userId);
+        return new self(ActorRole::Laundry, $userId);
     }
 
     public static function admin(int $userId): self
@@ -38,6 +38,6 @@ final readonly class Actor
 
     public static function adminStaff(int $userId): self
     {
-        return new self(ActorRole::AdminStaff, $userId);
+        return new self(ActorRole::Admin, $userId);
     }
 }

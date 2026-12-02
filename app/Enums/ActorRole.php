@@ -6,8 +6,7 @@ enum ActorRole: string
 {
     case Customer = 'customer';
     case Driver = 'driver';
-    case LaundryStaff = 'laundry_staff';
+    case Laundry = 'laundry';
     case Admin = 'admin';
-    case AdminStaff = 'admin_staff';
     case System = 'system';
 }

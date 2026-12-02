@@ -74,7 +74,7 @@ class DriverCashFlowTest extends OrderTestCase
         $operations = app(DriverOperationsService::class);
         $operations->collectCashAndVerifyPickup($assignment, $driverUser->id, '123456');
         $operations->handPickupToLaundry($assignment, $driverUser->id, ['pieces_count' => 3, 'weight_kg' => '1.250']);
-        $laundryStaffUser = $this->userWithRole(UserRole::LaundryStaff);
+        $laundryStaffUser = $this->userWithRole(UserRole::Laundry);
         LaundryStaff::factory()->create(['laundry_id' => $order->laundry_id, 'user_id' => $laundryStaffUser->id, 'permissions' => ['orders.manage']]);
 
         $pickup = $operations->confirmLaundryReceipt($assignment, $laundryStaffUser->id);
@@ -99,7 +99,7 @@ class DriverCashFlowTest extends OrderTestCase
         $assignment = DriverAssignment::factory()->create([
             'order_id' => $order->id, 'driver_id' => $driver->id, 'leg' => 'delivery', 'status' => 'arrived', 'is_active' => 1,
         ]);
-        $laundryStaffUser = $this->userWithRole(UserRole::LaundryStaff);
+        $laundryStaffUser = $this->userWithRole(UserRole::Laundry);
         LaundryStaff::factory()->create(['laundry_id' => $order->laundry_id, 'user_id' => $laundryStaffUser->id, 'permissions' => ['orders.manage']]);
         Event::fake([OrderCompleted::class]);
 

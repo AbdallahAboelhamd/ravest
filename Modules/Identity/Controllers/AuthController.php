@@ -33,7 +33,7 @@ class AuthController extends Controller
                 'status' => 'active',
                 'email_verified_at' => now(),
             ]);
-            $user->assignRole('customer');
+            $user->assignRole($request->validated('role'));
             $user->markEmailAsVerified();
 
             return $user;

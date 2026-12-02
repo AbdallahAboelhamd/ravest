@@ -184,8 +184,8 @@
 |---|---|
 | `Money` | value object (bcmath): `Money::of('12.50')`, `add`, `sub`, `mul(string)`, `percent(string)`, `isNegative()`, `toString()`. العملة SAR. تقريب half-up لخانتين. |
 | `Actor` | `Actor(role: ActorRole, userId: ?int)` + `Actor::system()` |
-| `ActorRole` | `customer`، `driver`، `laundry_staff`، `admin`، `admin_staff`، `system` |
-| `UserRole` | الأدوار الستة (`customer`، `driver`، `laundry_owner`، `laundry_staff`، `admin`، `admin_staff`) |
+| `ActorRole` | `customer`، `driver`، `laundry`، `admin`، `system` |
+| `UserRole` | الأدوار الأربعة (`customer`، `driver`، `laundry`، `admin`) |
 | `OrderStatus` | الـ 15 حالة (القسم 4) |
 | `AssignmentLeg` | `pickup`، `delivery` |
 | `ApiResponse` + exception handler | `{ data, meta, errors }` |
@@ -212,15 +212,15 @@
 |---|---|---|---|
 | `pending_payment` ← `created` ← `awaiting_laundry_accept` ⚠️ | `system` | A (يسمع `PaymentConfirmed`) | في transaction واحدة، صفّين في `order_status_history`. `placed_at` يتسجل. |
 | `pending_payment` ← `cancelled` | `system`، `customer` | A | فشل الدفع أو انتهاء المهلة (`payment.pending_expiry_minutes`) |
-| `awaiting_laundry_accept` ← `laundry_accepted` | `laundry_staff` | B (endpoint) ← A (state machine) | `accepted_at` يتسجل |
-| `awaiting_laundry_accept` ← `cancelled` | `laundry_staff` (رفض)، `system` (timeout `laundry.accept_timeout_minutes`)، `customer`، `admin` | A | استرداد كامل |
+| `awaiting_laundry_accept` ← `laundry_accepted` | `laundry` | B (endpoint) ← A (state machine) | `accepted_at` يتسجل |
+| `awaiting_laundry_accept` ← `cancelled` | `laundry` (رفض)، `system` (timeout `laundry.accept_timeout_minutes`)، `customer`، `admin` | A | استرداد كامل |
 | `laundry_accepted` ← `awaiting_pickup_driver` ⚠️ | `system` | A | تلقائي، وبيشغّل dispatch استلام |
 | `awaiting_pickup_driver` ← `pickup_in_transit` | `driver` | B | **لحظة استلام السائق الملابس من العميل.** يتطلب `pickup_code` صحيح (مع `code_attempts` / lockout) |
 | `laundry_accepted`/`awaiting_pickup_driver` ← `cancelled` | `customer`، `admin`، `system` | A | قاعدة الإلغاء (تحت) |
-| `pickup_in_transit` ← `picked_up` | `laundry_staff` | B ← A | تأكيد المغسلة الاستلام (`laundry_received_at`) |
-| `picked_up` ← `washing` | `laundry_staff` | B ← A | مرحلة `inspecting` في `laundry_cycles` **لا** تغيّر حالة الطلب |
-| `washing` ← `ironing` / `ready` ⚠️ | `laundry_staff` | B ← A | `ready` مباشرة لو الطلب مفيهوش كي |
-| `ironing` ← `ready` | `laundry_staff` | B ← A | |
+| `pickup_in_transit` ← `picked_up` | `laundry` | B ← A | تأكيد المغسلة الاستلام (`laundry_received_at`) |
+| `picked_up` ← `washing` | `laundry` | B ← A | مرحلة `inspecting` في `laundry_cycles` **لا** تغيّر حالة الطلب |
+| `washing` ← `ironing` / `ready` ⚠️ | `laundry` | B ← A | `ready` مباشرة لو الطلب مفيهوش كي |
+| `ironing` ← `ready` | `laundry` | B ← A | |
 | `ready` ← `awaiting_delivery_driver` | `system` | A | تلقائي، وبيشغّل dispatch توصيل |
 | `awaiting_delivery_driver` ← `out_for_delivery` | `driver` | B ← A | استلام السائق من المغسلة |
 | `out_for_delivery` ← `delivered` | `driver` | B ← A | `delivery_code` أو توقيع. يطلق `OrderCompleted` |
@@ -457,11 +457,12 @@ Phase 0: `NullZoneResolver` بيرجع `null`.
 | `reports.view` | التقارير |
 | `audit.view` | سجل التدقيق |
 
-- `admin` = كل الصلاحيات.
-- `admin_staff` = مجموعة جزئية يحددها الـ admin (seeder يعمل `admin_staff` بدون صلاحيات، والـ admin يمنحها).
-- الأدوار `customer` و`driver` و`laundry_owner` و`laundry_staff` ليها صلاحيات عامة بسيطة، والتحقق الفعلي بـ **Policies** (ملكية المورد).
+- `admin` = كل الصلاحيات (حساب واحد — الـ super admin).
+- الأدوار `customer` و`driver` و`laundry` بدون Spatie permissions — التحقق الفعلي بـ **Policies** (ملكية المورد).
 
 ### صلاحيات موظف المغسلة (`laundry_staff.permissions` JSON — مش Spatie)
+
+موظفو المغسلة هم users بدور `laundry` مرتبطين بجدول `laundry_staff` (ربط مغسلة + صلاحيات per-user).
 `null` = كاملة. غير كده قائمة من:
 `orders.manage` · `services.manage` · `reports.view` · `staff.manage` · `profile.edit`
 

@@ -30,7 +30,7 @@ class LaundryOperationsService
     public function accept(int $orderId, int $staffId): Order
     {
         $order = $this->ownedOrder($orderId, $staffId);
-        $this->stateMachine->transition($order->id, OrderStatus::LaundryAccepted, new Actor(ActorRole::LaundryStaff, $staffId));
+        $this->stateMachine->transition($order->id, OrderStatus::LaundryAccepted, new Actor(ActorRole::Laundry, $staffId));
 
         return $this->stateMachine->transition($order->id, OrderStatus::AwaitingPickupDriver, Actor::system(), 'Laundry accepted; dispatch pickup');
     }
@@ -39,7 +39,7 @@ class LaundryOperationsService
     {
         $order = $this->ownedOrder($orderId, $staffId);
 
-        return $this->stateMachine->transition($order->id, OrderStatus::Cancelled, new Actor(ActorRole::LaundryStaff, $staffId), $reason);
+        return $this->stateMachine->transition($order->id, OrderStatus::Cancelled, new Actor(ActorRole::Laundry, $staffId), $reason);
     }
 
     public function advanceCycle(int $orderId, int $staffId, LaundryCycleStage $stage, ?string $note = null): LaundryCycle
@@ -64,7 +64,7 @@ class LaundryOperationsService
                 default => null,
             };
             if ($to !== null && $order->status !== $to) {
-                $this->stateMachine->transition($orderId, $to, new Actor(ActorRole::LaundryStaff, $staffId), 'Laundry cycle: '.$stage->value);
+                $this->stateMachine->transition($orderId, $to, new Actor(ActorRole::Laundry, $staffId), 'Laundry cycle: '.$stage->value);
                 if ($to === OrderStatus::Ready) {
                     $this->stateMachine->transition($orderId, OrderStatus::AwaitingDeliveryDriver, Actor::system(), 'Ready for delivery');
                 }

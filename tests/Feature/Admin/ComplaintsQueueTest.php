@@ -23,7 +23,7 @@ class ComplaintsQueueTest extends AdminTestCase
         $stranger = $this->userWithRole(UserRole::Customer);
         $this->actingAs($stranger)->getJson('/api/v1/admin/complaints')->assertForbidden();
 
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'complaints.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'complaints.view');
         $this->actingAs($viewer)->getJson('/api/v1/admin/complaints?status=pending')
             ->assertOk()
             ->assertJsonCount(1, 'data')
@@ -107,7 +107,7 @@ class ComplaintsQueueTest extends AdminTestCase
         $customer = $this->userWithRole(UserRole::Customer);
         $order = OrderFactory::new()->create(['customer_id' => $customer->id]);
         $complaint = app(ComplaintService::class)->open($order->id, $customer->id, 'late_delivery', 'Late.');
-        $admin = $this->userWithPermission(UserRole::AdminStaff, 'complaints.manage');
+        $admin = $this->userWithPermission(UserRole::Admin, 'complaints.manage');
 
         $this->actingAs($admin)
             ->patchJson("/api/v1/admin/complaints/{$complaint->id}/reject", ['resolution' => 'Outside policy.'])

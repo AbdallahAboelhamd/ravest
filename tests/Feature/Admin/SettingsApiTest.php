@@ -27,7 +27,7 @@ class SettingsApiTest extends AdminTestCase
         $this->actingAs($customer)->getJson('/api/v1/admin/settings')->assertForbidden();
 
         // Admin staff may look but not touch.
-        $this->actingAs($this->userWithRole(UserRole::AdminStaff))
+        $this->actingAs($this->userWithRole(UserRole::Admin))
             ->getJson('/api/v1/admin/settings')
             ->assertOk();
     }
@@ -66,11 +66,11 @@ class SettingsApiTest extends AdminTestCase
         $this->assertSame($admin->id, $log->actor_user_id);
     }
 
-    public function test_staff_without_settings_edit_cannot_change_values(): void
+    public function test_non_admin_cannot_change_values(): void
     {
-        $staff = $this->userWithRole(UserRole::AdminStaff);
+        $customer = $this->userWithRole(UserRole::Customer);
 
-        $this->actingAs($staff)->patchJson('/api/v1/admin/settings/platform.fee', ['value' => 99])
+        $this->actingAs($customer)->patchJson('/api/v1/admin/settings/platform.fee', ['value' => 99])
             ->assertForbidden();
 
         $this->assertSame(3, Settings::int('platform.fee'));

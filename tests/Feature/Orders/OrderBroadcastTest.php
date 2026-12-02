@@ -62,7 +62,7 @@ class OrderBroadcastTest extends OrderTestCase
 
     public function test_laundry_owner_and_assigned_driver_can_authorize(): void
     {
-        $owner = $this->userWithRole(UserRole::LaundryOwner);
+        $owner = $this->userWithRole(UserRole::Laundry);
         $order = Order::factory()->create();
         $order->laundry->update(['owner_id' => $owner->id]);
 
@@ -91,7 +91,7 @@ class OrderBroadcastTest extends OrderTestCase
 
     public function test_order_status_changed_broadcasts_on_private_order_channel(): void
     {
-        $event = new OrderStatusChanged(42, 'created', 'laundry_accepted', 'laundry_owner', 7);
+        $event = new OrderStatusChanged(42, 'created', 'laundry_accepted', 'laundry', 7);
 
         $channels = $event->broadcastOn();
 

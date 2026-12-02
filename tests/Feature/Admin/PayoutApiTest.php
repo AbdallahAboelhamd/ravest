@@ -53,7 +53,7 @@ class PayoutApiTest extends AdminTestCase
         $customer = $this->userWithRole(UserRole::Customer);
         $this->actingAs($customer)->getJson('/api/v1/admin/payouts')->assertForbidden();
 
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'payouts.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'payouts.view');
         $this->actingAs($viewer)->getJson('/api/v1/admin/payouts')->assertOk();
     }
 

@@ -27,7 +27,7 @@ class LaundryStaffController extends Controller
     {
         $data = $request->validated();
         $user = User::query()->findOrFail($data['user_id']);
-        if (! $user->hasRole(UserRole::LaundryStaff->value, 'web')) {
+        if (! $user->hasRole(UserRole::Laundry->value, 'web')) {
             abort(422, 'The selected user is not a laundry staff member.');
         }
 

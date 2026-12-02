@@ -13,7 +13,7 @@ class LaundryOpsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('laundry-operate-order', function ($user, Order $order): bool {
-            if ($order->laundry()->where('owner_id', $user->id)->exists() && $user->hasRole('laundry_owner', 'web')) {
+            if ($order->laundry()->where('owner_id', $user->id)->exists() && $user->hasRole('laundry', 'web')) {
                 return true;
             }
             $staff = LaundryStaff::query()->where('laundry_id', $order->laundry_id)->where('user_id', $user->id)->first();

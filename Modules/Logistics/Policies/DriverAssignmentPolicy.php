@@ -14,7 +14,7 @@ class DriverAssignmentPolicy
             return true;
         }
 
-        if ($assignment->order->laundry()->where('owner_id', $user->id)->exists() && $user->hasRole('laundry_owner', 'web')) {
+        if ($assignment->order->laundry()->where('owner_id', $user->id)->exists() && $user->hasRole('laundry', 'web')) {
             return true;
         }
         $staff = LaundryStaff::query()->where('laundry_id', $assignment->order->laundry_id)->where('user_id', $user->id)->first();

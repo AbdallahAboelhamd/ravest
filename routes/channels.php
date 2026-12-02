@@ -23,14 +23,14 @@ Broadcast::channel('order.{orderId}', function ($user, string $orderId) {
 
     if ($order->laundry !== null) {
         if ((int) $order->laundry->owner_id === (int) $user->id
-            && $user->hasRole(UserRole::LaundryOwner->value, 'web')) {
+            && $user->hasRole(UserRole::Laundry->value, 'web')) {
             return true;
         }
 
         $isStaff = $order->laundry->staff()
             ->where('user_id', $user->id)
             ->exists()
-            && $user->hasRole(UserRole::LaundryStaff->value, 'web');
+            && $user->hasRole(UserRole::Laundry->value, 'web');
 
         if ($isStaff) {
             return true;
@@ -46,6 +46,5 @@ Broadcast::channel('order.{orderId}', function ($user, string $orderId) {
         return true;
     }
 
-    return $user->hasRole(UserRole::Admin->value, 'web')
-        || $user->hasRole(UserRole::AdminStaff->value, 'web');
+    return $user->hasRole(UserRole::Admin->value, 'web');
 });

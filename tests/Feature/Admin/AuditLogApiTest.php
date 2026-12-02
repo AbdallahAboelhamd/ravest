@@ -12,7 +12,7 @@ class AuditLogApiTest extends AdminTestCase
         $customer = $this->userWithRole(UserRole::Customer);
         $this->actingAs($customer)->getJson('/api/v1/admin/audit-logs')->assertForbidden();
 
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'audit.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'audit.view');
         $this->actingAs($viewer)->getJson('/api/v1/admin/audit-logs')->assertOk();
     }
 
@@ -22,7 +22,7 @@ class AuditLogApiTest extends AdminTestCase
         $this->actingAs($user);
         Audit::record('user.updated', $user, ['name' => 'Old'], ['name' => 'New']);
 
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'audit.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'audit.view');
         $response = $this->actingAs($viewer)->getJson('/api/v1/admin/audit-logs?action=user.updated')->assertOk();
 
         $row = collect($response->json('data'))->firstWhere('action', 'user.updated');
@@ -38,7 +38,7 @@ class AuditLogApiTest extends AdminTestCase
         Audit::record('user.updated', $user, null, ['name' => 'X']);
         Audit::record('settings.updated', 'setting', null, ['value' => 4]);
 
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'audit.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'audit.view');
         $response = $this->actingAs($viewer)
             ->getJson('/api/v1/admin/audit-logs?subject_type=setting')
             ->assertOk();

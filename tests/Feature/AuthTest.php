@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\OtpCode;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
 use Modules\Identity\Mail\OtpCodeMail;
@@ -17,7 +18,7 @@ class AuthTest extends IdentityTestCase
             'purpose' => 'register',
         ])->assertOk();
 
-        $otp = \App\Models\OtpCode::where('email', 'new@example.com')->first();
+        $otp = OtpCode::where('email', 'new@example.com')->first();
         $this->assertNotNull($otp);
         $this->assertNotSame('123456', $otp->code_hash);
         Mail::assertSent(OtpCodeMail::class);
@@ -52,6 +53,7 @@ class AuthTest extends IdentityTestCase
             'password_confirmation' => 'password123',
             'locale' => 'ar',
             'otp_code' => $code,
+            'role' => 'customer',
         ])->assertCreated();
 
         $user = User::where('email', $email)->first();
@@ -72,9 +74,50 @@ class AuthTest extends IdentityTestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'otp_code' => '000000',
+            'role' => 'customer',
         ])->assertUnprocessable();
 
         $this->assertDatabaseMissing('users', ['email' => $email]);
+    }
+
+    public function test_register_rejects_invalid_or_missing_role(): void
+    {
+        $email = 'norole@example.com';
+        $code = $this->otpCodeFor($email);
+
+        $payload = [
+            'name' => 'No Role',
+            'email' => $email,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'otp_code' => $code,
+        ];
+
+        $this->postJson('/api/v1/auth/register', $payload)->assertUnprocessable();
+
+        $this->postJson('/api/v1/auth/register', $payload + ['role' => 'admin'])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+    }
+
+    public function test_register_assigns_driver_and_laundry_roles(): void
+    {
+        foreach (['driver', 'laundry'] as $role) {
+            $email = "{$role}@example.com";
+            $code = $this->otpCodeFor($email);
+
+            $this->postJson('/api/v1/auth/register', [
+                'name' => ucfirst($role),
+                'email' => $email,
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+                'otp_code' => $code,
+                'role' => $role,
+            ])->assertCreated();
+
+            $this->assertTrue(User::where('email', $email)->first()->hasRole($role));
+        }
     }
 
     public function test_register_rejects_duplicate_email(): void
@@ -88,6 +131,7 @@ class AuthTest extends IdentityTestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'otp_code' => $code,
+            'role' => 'customer',
         ])->assertUnprocessable();
     }
 

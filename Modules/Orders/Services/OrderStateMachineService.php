@@ -23,19 +23,19 @@ class OrderStateMachineService implements OrderStateMachine
 {
     /** @var array<string, array<string, list<ActorRole>>> */
     private const TRANSITIONS = [
-        'pending_payment' => ['created' => [ActorRole::System], 'cancelled' => [ActorRole::System, ActorRole::Customer, ActorRole::Admin, ActorRole::AdminStaff]],
-        'created' => ['awaiting_laundry_accept' => [ActorRole::System], 'cancelled' => [ActorRole::Customer, ActorRole::Admin, ActorRole::AdminStaff]],
-        'awaiting_laundry_accept' => ['laundry_accepted' => [ActorRole::LaundryStaff], 'cancelled' => [ActorRole::LaundryStaff, ActorRole::System, ActorRole::Customer, ActorRole::Admin, ActorRole::AdminStaff]],
-        'laundry_accepted' => ['awaiting_pickup_driver' => [ActorRole::System], 'cancelled' => [ActorRole::Customer, ActorRole::Admin, ActorRole::AdminStaff, ActorRole::System]],
-        'awaiting_pickup_driver' => ['pickup_in_transit' => [ActorRole::Driver], 'cancelled' => [ActorRole::Customer, ActorRole::Admin, ActorRole::AdminStaff, ActorRole::System]],
-        'pickup_in_transit' => ['picked_up' => [ActorRole::LaundryStaff], 'cancelled' => [ActorRole::Admin, ActorRole::AdminStaff]],
-        'picked_up' => ['washing' => [ActorRole::LaundryStaff], 'cancelled' => [ActorRole::Admin, ActorRole::AdminStaff]],
-        'washing' => ['ironing' => [ActorRole::LaundryStaff], 'ready' => [ActorRole::LaundryStaff], 'cancelled' => [ActorRole::Admin, ActorRole::AdminStaff]],
-        'ironing' => ['ready' => [ActorRole::LaundryStaff], 'cancelled' => [ActorRole::Admin, ActorRole::AdminStaff]],
-        'ready' => ['awaiting_delivery_driver' => [ActorRole::System], 'cancelled' => [ActorRole::Admin, ActorRole::AdminStaff]],
-        'awaiting_delivery_driver' => ['out_for_delivery' => [ActorRole::Driver], 'cancelled' => [ActorRole::Admin, ActorRole::AdminStaff]],
-        'out_for_delivery' => ['delivered' => [ActorRole::Driver], 'cancelled' => [ActorRole::Admin, ActorRole::AdminStaff]],
-        'delivered' => ['returned' => [ActorRole::Admin, ActorRole::AdminStaff]],
+        'pending_payment' => ['created' => [ActorRole::System], 'cancelled' => [ActorRole::System, ActorRole::Customer, ActorRole::Admin]],
+        'created' => ['awaiting_laundry_accept' => [ActorRole::System], 'cancelled' => [ActorRole::Customer, ActorRole::Admin]],
+        'awaiting_laundry_accept' => ['laundry_accepted' => [ActorRole::Laundry], 'cancelled' => [ActorRole::Laundry, ActorRole::System, ActorRole::Customer, ActorRole::Admin]],
+        'laundry_accepted' => ['awaiting_pickup_driver' => [ActorRole::System], 'cancelled' => [ActorRole::Customer, ActorRole::Admin, ActorRole::System]],
+        'awaiting_pickup_driver' => ['pickup_in_transit' => [ActorRole::Driver], 'cancelled' => [ActorRole::Customer, ActorRole::Admin, ActorRole::System]],
+        'pickup_in_transit' => ['picked_up' => [ActorRole::Laundry], 'cancelled' => [ActorRole::Admin]],
+        'picked_up' => ['washing' => [ActorRole::Laundry], 'cancelled' => [ActorRole::Admin]],
+        'washing' => ['ironing' => [ActorRole::Laundry], 'ready' => [ActorRole::Laundry], 'cancelled' => [ActorRole::Admin]],
+        'ironing' => ['ready' => [ActorRole::Laundry], 'cancelled' => [ActorRole::Admin]],
+        'ready' => ['awaiting_delivery_driver' => [ActorRole::System], 'cancelled' => [ActorRole::Admin]],
+        'awaiting_delivery_driver' => ['out_for_delivery' => [ActorRole::Driver], 'cancelled' => [ActorRole::Admin]],
+        'out_for_delivery' => ['delivered' => [ActorRole::Driver], 'cancelled' => [ActorRole::Admin]],
+        'delivered' => ['returned' => [ActorRole::Admin]],
     ];
 
     public function transition(int $orderId, OrderStatus $to, Actor $actor, ?string $note = null, array $context = []): Order
@@ -105,8 +105,7 @@ class OrderStateMachineService implements OrderStateMachine
         return match ($actor->role) {
             ActorRole::Customer => $order->customer_id === $user->id && ($to !== OrderStatus::Cancelled || $from->isCustomerCancellable()),
             ActorRole::Admin => $user->hasRole('admin'),
-            ActorRole::AdminStaff => $user->hasRole('admin_staff') && $user->can('orders.cancel'),
-            ActorRole::LaundryStaff => $this->isLaundryStaffForOrder($user->id, $order->laundry_id),
+            ActorRole::Laundry => $this->isLaundryStaffForOrder($user->id, $order->laundry_id),
             ActorRole::Driver => $order->assignments()->where('is_active', true)->whereHas('driver', fn ($query) => $query->where('user_id', $user->id))->exists(),
         };
     }
@@ -134,6 +133,6 @@ class OrderStateMachineService implements OrderStateMachine
         }
 
         return Laundry::query()->whereKey($laundryId)->where('owner_id', $userId)->exists()
-            && User::query()->whereKey($userId)->first()?->hasRole('laundry_owner', 'web') === true;
+            && User::query()->whereKey($userId)->first()?->hasRole('laundry', 'web') === true;
     }
 }

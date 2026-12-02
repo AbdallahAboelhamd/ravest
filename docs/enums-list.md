@@ -6,8 +6,8 @@
 
 | Enum | Values | الوصف |
 |---|---|---|
-| `UserRole` | `customer`, `driver`, `laundry_owner`, `laundry_staff`, `admin`, `admin_staff` | أدوار المستخدمين |
-| `ActorRole` | `customer`, `driver`, `laundry_staff`, `admin`, `admin_staff`, `system` | دور الفاعل في audit_logs و order_status_history |
+| `UserRole` | `customer`, `driver`, `laundry`, `admin` | أدوار المستخدمين (٤ أدوار فقط) |
+| `ActorRole` | `customer`, `driver`, `laundry`, `admin`, `system` | دور الفاعل في audit_logs و order_status_history |
 
 ## Enums الخاصة بكل module
 

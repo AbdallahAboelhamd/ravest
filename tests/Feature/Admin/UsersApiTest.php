@@ -14,14 +14,14 @@ class UsersApiTest extends AdminTestCase
         $customer = $this->userWithRole(UserRole::Customer);
         $this->actingAs($customer)->getJson('/api/v1/admin/users')->assertForbidden();
 
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'users.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'users.view');
         $this->actingAs($viewer)->getJson('/api/v1/admin/users')->assertOk()->assertJsonCount(2, 'data');
     }
 
     public function test_admin_can_show_a_single_user(): void
     {
         $target = $this->userWithRole(UserRole::Customer);
-        $viewer = $this->userWithPermission(UserRole::AdminStaff, 'users.view');
+        $viewer = $this->userWithPermission(UserRole::Admin, 'users.view');
 
         $this->actingAs($viewer)
             ->getJson("/api/v1/admin/users/{$target->id}")
@@ -34,11 +34,11 @@ class UsersApiTest extends AdminTestCase
     {
         $target = $this->userWithRole(UserRole::Customer);
 
-        $staff = $this->userWithRole(UserRole::AdminStaff);
-        $this->actingAs($staff)->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'New Name'])
+        $customer = $this->userWithRole(UserRole::Customer);
+        $this->actingAs($customer)->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'New Name'])
             ->assertForbidden();
 
-        $manager = $this->userWithPermission(UserRole::AdminStaff, 'users.manage');
+        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
         $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'New Name'])
             ->assertOk()
             ->assertJsonPath('data.name', 'New Name');

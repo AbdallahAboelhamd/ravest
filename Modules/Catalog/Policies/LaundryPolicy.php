@@ -42,7 +42,7 @@ class LaundryPolicy
     private function owns(User $user, Laundry $laundry): bool
     {
         return (int) $laundry->owner_id === (int) $user->getKey()
-            && $user->hasRole(UserRole::LaundryOwner->value, 'web');
+            && $user->hasRole(UserRole::Laundry->value, 'web');
     }
 
     private function staffHas(User $user, Laundry $laundry, string $permission): bool
@@ -52,7 +52,7 @@ class LaundryPolicy
             ->where('user_id', $user->getKey())
             ->first();
 
-        if (! $staff || ! $user->hasRole(UserRole::LaundryStaff->value, 'web')) {
+        if (! $staff || ! $user->hasRole(UserRole::Laundry->value, 'web')) {
             return false;
         }
 

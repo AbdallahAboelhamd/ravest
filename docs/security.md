@@ -22,10 +22,8 @@ Laravel 13 skeleton — الـ security defaults مفعّلة (CSRF, encryption,
 ```
 customer       — طلبات، عناوين، بطاقات، نقاط
  driver        — مهام، استلام/تسليم، أرباح
-laundry_owner  — كل عمليات مغسلة
-laundry_staff  — عمليات محدودة بصلاحيات
-admin          — تحكم كامل
-admin_staff    — صلاحيات محددة من الأدمن
+laundry        — كل عمليات مغسلة (owner + staff عبر laundry_staff.permissions)
+admin          — تحكم كامل (حساب واحد — super admin)
 ```
 
 ## قواعد أمنية للـ domain
