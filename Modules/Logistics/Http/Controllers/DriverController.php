@@ -44,6 +44,8 @@ class DriverController extends Controller
                 DriverAssignmentStatus::EnRoute->value,
                 DriverAssignmentStatus::Arrived->value,
             ]);
+        } elseif ($request->query('scope') === 'completed') {
+            $query->where('status', DriverAssignmentStatus::Completed->value);
         }
 
         return DriverAssignmentResource::collection($query->paginate($request->validated('per_page', 20)));

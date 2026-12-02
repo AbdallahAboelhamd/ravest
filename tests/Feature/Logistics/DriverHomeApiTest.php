@@ -105,6 +105,27 @@ class DriverHomeApiTest extends TestCase
             ->assertJsonPath('data.0.order.order_number', $order->order_number);
     }
 
+    public function test_assignments_completed_scope_lists_only_completed(): void
+    {
+        [$user, $driver] = $this->driverUser();
+        $order = OrderFactory::new()->create();
+        $order2 = OrderFactory::new()->create();
+
+        DriverAssignmentFactory::new()->create([
+            'driver_id' => $driver->id, 'order_id' => $order->id,
+            'status' => DriverAssignmentStatus::Completed, 'completed_at' => now(),
+        ]);
+        DriverAssignmentFactory::new()->create([
+            'driver_id' => $driver->id, 'order_id' => $order2->id,
+            'status' => DriverAssignmentStatus::EnRoute,
+        ]);
+
+        $res = $this->actingAs($user)->getJson('/api/v1/driver/assignments?scope=completed')->assertOk();
+
+        $this->assertCount(1, $res->json('data'));
+        $res->assertJsonPath('data.0.status', 'completed');
+    }
+
     public function test_assignments_lists_all_scoped_to_driver(): void
     {
         [$user, $driver] = $this->driverUser();
