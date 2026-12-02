@@ -6,6 +6,7 @@ use App\Enums\AssignmentLeg;
 use App\Support\DistanceProvider;
 use App\Support\DistanceResult;
 use App\Support\LatLng;
+use App\Support\Money;
 use App\Support\Settings;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -29,30 +30,17 @@ class DispatchService
 
     public function dispatch(Order $order, AssignmentLeg $leg): Collection
     {
-        [$lat, $lng] = $this->target($order, $leg);
-        if (! is_numeric($lat) || ! is_numeric($lng)) {
-            return collect();
-        }
-        if (! $this->hasDistanceCoordinates($order, $leg)) {
-            return collect();
-        }
-        $limit = max(1, Settings::int('driver.dispatch_candidates', 5));
-        $radius = max(1.0, (float) Settings::get('driver.dispatch_radius_km', '30'));
-        $latDelta = $radius / 111;
-        $lngDelta = $radius / max(1.0, 111 * abs(cos(deg2rad((float) $lat))));
+        // Broadcast model: every eligible driver sees the job — first accept wins.
+        // Distance is informational only; missing coordinates do not block offers.
         $query = Driver::query()->where('status', 'approved')->where('availability', 'online')
             ->whereDoesntHave('assignments', fn ($query) => $query->where('is_active', 1))
-            ->whereDoesntHave('jobOffers', fn ($offers) => $offers->where('order_id', $order->id)->where('leg', $leg->value))
-            ->whereBetween('last_lat', [(float) $lat - $latDelta, (float) $lat + $latDelta])
-            ->whereBetween('last_lng', [(float) $lng - $lngDelta, (float) $lng + $lngDelta]);
+            ->whereDoesntHave('jobOffers', fn ($offers) => $offers->where('order_id', $order->id)->where('leg', $leg->value)->whereIn('status', [DriverJobOfferStatus::Sent->value, DriverJobOfferStatus::Accepted->value, DriverJobOfferStatus::Rejected->value]));
         foreach (DriverDocumentType::cases() as $type) {
             $query->whereHas('documents', fn ($documents) => $documents->where('type', $type->value)->where('status', 'approved')->where(function ($valid): void {
                 $valid->whereNull('expires_at')->orWhere('expires_at', '>', now());
             }));
         }
-        $drivers = $query->whereNotNull('last_lat')->whereNotNull('last_lng')->get()
-            ->sortBy(fn (Driver $driver): float => $this->haversine((float) $lat, (float) $lng, (float) $driver->last_lat, (float) $driver->last_lng))
-            ->take($limit);
+        $drivers = $query->get();
 
         return DB::transaction(function () use ($order, $leg, $drivers): Collection {
             $offers = collect();
@@ -61,7 +49,13 @@ class DispatchService
                     ['order_id' => $order->id, 'leg' => $leg->value, 'driver_id' => $driver->id],
                     ['status' => DriverJobOfferStatus::Sent, 'sent_at' => now(), 'expires_at' => now()->addMinutes(max(1, Settings::int('driver.offer_expiry_minutes', 5)))]
                 );
-                if ($offer->wasRecentlyCreated) {
+                // A previously expired offer is revived as a fresh sent offer
+                // so re-dispatch reaches every eligible driver. Rejected
+                // drivers are excluded above and never revived.
+                if (! $offer->wasRecentlyCreated && $offer->status === DriverJobOfferStatus::Expired) {
+                    $offer->update(['status' => DriverJobOfferStatus::Sent, 'sent_at' => now(), 'expires_at' => now()->addMinutes(max(1, Settings::int('driver.offer_expiry_minutes', 5))), 'responded_at' => null]);
+                }
+                if ($offer->wasRecentlyCreated || $offer->wasChanged()) {
                     Event::dispatch(new DriverJobOffered($offer->id, $order->id, $driver->id, $leg->value, $offer->expires_at->toIso8601String()));
                     $offers->push($offer);
                 }
@@ -117,20 +111,27 @@ class DispatchService
     {
         $distance = $this->distanceFor($order, $leg);
 
+        // Driver earnings = the zone fee charged to the customer for this leg
+        // (pickup_fee / delivery_fee), kept out of the cash the driver
+        // collects — the laundry receives the remainder.
+        $tripFee = Money::of((string) ($leg === AssignmentLeg::Pickup ? $order->pickup_fee : $order->delivery_fee));
+
         return DriverAssignment::query()->create([
             'order_id' => $order->id, 'driver_id' => $driver->id, 'leg' => $leg, 'status' => DriverAssignmentStatus::Assigned,
             'is_active' => 1, 'assigned_by' => $by, 'assigned_by_user_id' => $adminId, 'offer_id' => $offer?->id,
-            'assigned_at' => now(), 'trip_fee_snapshot' => Settings::money('driver.trip_fee', '5.00')->toString(),
+            'assigned_at' => now(), 'trip_fee_snapshot' => $tripFee->toString(),
             'distance_km' => $distance?->km, 'distance_source' => $distance?->source,
         ]);
     }
 
-    private function distanceFor(Order $order, AssignmentLeg $leg): DistanceResult
+    private function distanceFor(Order $order, AssignmentLeg $leg): ?DistanceResult
     {
+        if (! $this->hasDistanceCoordinates($order, $leg)) {
+            return null;
+        }
         $laundry = Laundry::query()->find($order->laundry_id);
         $pickup = $order->pickup_address_snapshot;
         $delivery = $order->delivery_address_snapshot;
-        abort_unless($this->hasDistanceCoordinates($order, $leg), 409, 'Dispatch coordinates are incomplete.');
 
         $from = $leg === AssignmentLeg::Pickup ? new LatLng((string) $pickup['lat'], (string) $pickup['lng']) : new LatLng((string) $laundry->lat, (string) $laundry->lng);
         $to = $leg === AssignmentLeg::Pickup ? new LatLng((string) $laundry->lat, (string) $laundry->lng) : new LatLng((string) $delivery['lat'], (string) $delivery['lng']);
@@ -149,26 +150,6 @@ class DispatchService
             && is_array($snapshot)
             && is_numeric($snapshot['lat'] ?? null)
             && is_numeric($snapshot['lng'] ?? null);
-    }
-
-    /** @return array{string, string} */
-    private function target(Order $order, AssignmentLeg $leg): array
-    {
-        if ($leg === AssignmentLeg::Pickup) {
-            $address = $order->pickup_address_snapshot;
-
-            return [is_array($address) ? (string) ($address['lat'] ?? '') : '', is_array($address) ? (string) ($address['lng'] ?? '') : ''];
-        }
-        $laundry = Laundry::query()->find($order->laundry_id);
-
-        return [$laundry?->lat === null ? '' : (string) $laundry->lat, $laundry?->lng === null ? '' : (string) $laundry->lng];
-    }
-
-    private function haversine(float $lat1, float $lng1, float $lat2, float $lng2): float
-    {
-        $a = sin(deg2rad($lat2 - $lat1) / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin(deg2rad($lng2 - $lng1) / 2) ** 2;
-
-        return 6371 * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     private function hasValidDocuments(Driver $driver): bool

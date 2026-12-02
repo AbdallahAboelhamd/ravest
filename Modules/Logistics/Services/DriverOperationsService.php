@@ -7,6 +7,7 @@ use App\Contracts\OrderStateMachine;
 use App\Enums\ActorRole;
 use App\Enums\OrderStatus;
 use App\Support\Actor;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
@@ -177,9 +178,17 @@ class DriverOperationsService
                 return $pickup;
             }
             abort_unless($pickup->handed_to_laundry_at !== null && $pickup->cash_collected_at !== null, 409);
-            $pickup->update(['laundry_received_at' => now(), 'laundry_received_by' => $staffId, 'cash_handed_to_laundry_at' => now(), 'cash_handed_to_laundry_by' => $staffId]);
+            // Driver keeps the leg fees (pickup_fee + delivery_fee) out of the
+            // collected cash; the laundry receives the remainder.
+            $driverFees = Money::of((string) $locked->order->pickup_fee)->add(Money::of((string) $locked->order->delivery_fee));
+            $cashHanded = Money::of((string) $pickup->cash_collected_amount)->sub($driverFees);
+            $pickup->update([
+                'laundry_received_at' => now(), 'laundry_received_by' => $staffId,
+                'cash_handed_to_laundry_at' => now(), 'cash_handed_to_laundry_by' => $staffId,
+                'cash_handed_amount' => $cashHanded->isNegative() ? '0.00' : $cashHanded->toString(),
+            ]);
             if ($locked->status !== DriverAssignmentStatus::Completed) {
-                $locked->update(['status' => DriverAssignmentStatus::Completed, 'completed_at' => now(), 'trip_fee_paid_at' => now()]);
+                $locked->update(['status' => DriverAssignmentStatus::Completed, 'completed_at' => now(), 'trip_fee_paid_at' => now(), 'trip_fee_confirmed_at' => now()]);
                 Event::dispatch(new DriverLegCompleted($locked->id, $locked->order_id, $locked->driver_id, $locked->leg->value, $this->earnings->calculate($locked)));
             }
             $this->stateMachine->transition($locked->order_id, OrderStatus::PickedUp, new Actor(ActorRole::Laundry, $staffId), 'Laundry confirmed receipt');
@@ -214,7 +223,9 @@ class DriverOperationsService
                 return null;
             }
             $delivery->update(['driver_assignment_id' => $locked->id, 'delivered_at' => now(), 'verified_at' => now(), 'signature_url' => $signature]);
-            $locked->update(['status' => DriverAssignmentStatus::Completed, 'completed_at' => now()]);
+            // Driver leg fees are retained from the cash collected at pickup,
+            // so the fee is considered paid as soon as the leg completes.
+            $locked->update(['status' => DriverAssignmentStatus::Completed, 'completed_at' => now(), 'trip_fee_paid_at' => now(), 'trip_fee_confirmed_at' => now()]);
             Event::dispatch(new DriverLegCompleted($locked->id, $locked->order_id, $locked->driver_id, $locked->leg->value, $this->earnings->calculate($locked)));
             $this->stateMachine->transition($order->id, OrderStatus::Delivered, new Actor(ActorRole::Driver, $userId), 'Delivery verified');
             $locked->update(['is_active' => null]);
@@ -226,28 +237,5 @@ class DriverOperationsService
         }
 
         return $delivery;
-    }
-
-    public function confirmTripFeePaid(DriverAssignment $assignment, int $staffId): DriverAssignment
-    {
-        $assignment->refresh();
-        abort_unless($assignment->status === DriverAssignmentStatus::Completed, 409);
-        $laundry = $assignment->order->laundry;
-        $isOwner = $laundry->owner_id === $staffId;
-        $staff = $laundry->staff()->where('user_id', $staffId)->first();
-        abort_unless($isOwner || ($staff !== null && ($staff->permissions === null || in_array('orders.manage', $staff->permissions, true))), 403);
-        $assignment->update(['trip_fee_paid_at' => $assignment->trip_fee_paid_at ?? now()]);
-
-        return $assignment->refresh();
-    }
-
-    public function confirmTripFeeReceived(DriverAssignment $assignment, int $userId): DriverAssignment
-    {
-        $assignment->refresh();
-        abort_unless($assignment->driver()->where('user_id', $userId)->exists(), 403);
-        abort_unless($assignment->trip_fee_paid_at !== null, 409);
-        $assignment->update(['trip_fee_confirmed_at' => $assignment->trip_fee_confirmed_at ?? now()]);
-
-        return $assignment->refresh();
     }
 }

@@ -33,9 +33,6 @@ class LogisticsServiceProvider extends ServiceProvider
     public function boot(Schedule $schedule): void
     {
         SettingsRegistry::register([
-            'driver.trip_fee' => ['type' => 'string', 'min' => 0, 'max' => 1000, 'unit' => 'SAR'],
-            'driver.dispatch_candidates' => ['type' => 'number', 'min' => 1, 'max' => 20],
-            'driver.dispatch_radius_km' => ['type' => 'number', 'min' => 1, 'max' => 100, 'unit' => 'km'],
             'driver.offer_expiry_minutes' => ['type' => 'number', 'min' => 1, 'max' => 60, 'unit' => 'minutes'],
         ], 'logistics');
         Gate::policy(Driver::class, DriverPolicy::class);

@@ -4,10 +4,8 @@ namespace Tests\Feature\Logistics;
 
 use App\Enums\AssignmentLeg;
 use App\Enums\UserRole;
-use App\Models\Setting;
 use App\Support\DistanceProvider;
 use App\Support\DistanceResult;
-use App\Support\Settings;
 use Illuminate\Support\Facades\Event;
 use Modules\Catalog\Models\Laundry;
 use Modules\Logistics\Enums\DriverDocumentType;
@@ -22,7 +20,7 @@ use Tests\Feature\Orders\OrderTestCase;
 
 class DispatchTest extends OrderTestCase
 {
-    public function test_dispatch_offers_to_nearest_available_drivers_once_per_order_leg(): void
+    public function test_dispatch_broadcasts_to_all_eligible_drivers_once_per_order_leg(): void
     {
         $customer = $this->userWithRole(UserRole::Customer);
         $pickup = $this->addressFor($customer, '27.5000000', '41.5000000');
@@ -36,21 +34,29 @@ class DispatchTest extends OrderTestCase
             'pickup_address_snapshot' => ['lat' => '27.5000000', 'lng' => '41.5000000'],
             'delivery_address_snapshot' => ['lat' => '27.5100000', 'lng' => '41.5100000'],
         ]);
-        $driver = $this->availableDriver('27.5010000', '41.5010000');
+        // Broadcast reaches every eligible driver regardless of distance —
+        // the far driver still gets an offer.
+        $nearDriver = $this->availableDriver('27.5010000', '41.5010000');
+        $farDriver = $this->availableDriver('30.0000000', '50.0000000');
+        // Ineligible drivers get nothing: offline, missing documents, busy.
+        Driver::factory()->create(['status' => 'approved', 'availability' => 'offline']);
+        $noDocs = Driver::factory()->create(['status' => 'approved', 'availability' => 'online']);
+        $busy = $this->availableDriver('27.5030000', '41.5030000');
+        DriverJobOffer::factory()->create(['order_id' => $order->id, 'leg' => 'pickup', 'driver_id' => $busy->id, 'status' => 'sent']);
         Event::fake([DriverJobOffered::class]);
 
         $dispatch = app(DispatchService::class);
         $firstOffers = $dispatch->dispatch($order, AssignmentLeg::Pickup);
         $secondOffers = $dispatch->dispatch($order->fresh(), AssignmentLeg::Pickup);
 
-        $this->assertCount(1, $firstOffers);
-        $this->assertSame($driver->id, $firstOffers->first()->driver_id);
+        $this->assertCount(2, $firstOffers);
+        $this->assertEqualsCanonicalizing([$nearDriver->id, $farDriver->id], $firstOffers->pluck('driver_id')->all());
         $this->assertCount(0, $secondOffers);
-        $this->assertDatabaseCount('driver_job_offers', 1);
-        Event::assertDispatched(DriverJobOffered::class);
+        $this->assertDatabaseCount('driver_job_offers', 3);
+        Event::assertDispatched(DriverJobOffered::class, 2);
     }
 
-    public function test_accepting_offer_assigns_flat_trip_fee_and_reassign_reuses_distance(): void
+    public function test_accepting_offer_snapshots_zone_fee_and_reassign_reuses_it(): void
     {
         $customer = $this->userWithRole(UserRole::Customer);
         $pickup = $this->addressFor($customer, '27.5000000', '41.5000000');
@@ -63,6 +69,8 @@ class DispatchTest extends OrderTestCase
             'delivery_address_id' => $delivery->id,
             'pickup_address_snapshot' => ['lat' => '27.5000000', 'lng' => '41.5000000'],
             'delivery_address_snapshot' => ['lat' => '27.5100000', 'lng' => '41.5100000'],
+            'pickup_fee' => '8.00',
+            'delivery_fee' => '12.50',
         ]);
         $driver = $this->availableDriver('27.5010000', '41.5010000');
         $distanceProvider = \Mockery::mock(DistanceProvider::class);
@@ -77,7 +85,8 @@ class DispatchTest extends OrderTestCase
 
         $reassigned = app(DispatchService::class)->reassign($assignment, $replacement, $admin->id);
 
-        $this->assertSame('5.00', $reassigned->trip_fee_snapshot);
+        $this->assertSame('8.00', $assignment->trip_fee_snapshot);
+        $this->assertSame('8.00', $reassigned->trip_fee_snapshot);
         $this->assertSame($distance, $reassigned->distance_km);
         $this->assertNull($assignment->fresh()->is_active);
         $this->assertTrue($reassigned->fresh()->is_active);
@@ -97,7 +106,7 @@ class DispatchTest extends OrderTestCase
         $this->assertDatabaseCount('driver_assignments', 0);
     }
 
-    public function test_expiry_sweep_marks_offer_expired_and_dispatches_to_next_driver(): void
+    public function test_expiry_sweep_marks_offers_expired_and_redispatch_revives_them(): void
     {
         $customer = $this->userWithRole(UserRole::Customer);
         $pickup = $this->addressFor($customer, '27.5000000', '41.5000000');
@@ -112,20 +121,20 @@ class DispatchTest extends OrderTestCase
         ]);
         $firstDriver = $this->availableDriver('27.5010000', '41.5010000');
         $nextDriver = $this->availableDriver('27.5020000', '41.5020000');
-        Setting::query()->create(['key' => 'driver.dispatch_candidates', 'value' => 1, 'type' => 'number', 'group' => 'logistics']);
-        Settings::flush();
-        $offer = app(DispatchService::class)->dispatch($order, AssignmentLeg::Pickup)->firstOrFail();
-        $offer->update(['expires_at' => now()->subMinute()]);
+        $offers = app(DispatchService::class)->dispatch($order, AssignmentLeg::Pickup);
+        $this->assertCount(2, $offers);
+        DriverJobOffer::query()->where('order_id', $order->id)->update(['expires_at' => now()->subMinute()]);
 
         $this->artisan('logistics:expire-driver-job-offers')->assertSuccessful();
 
-        $this->assertDatabaseHas('driver_job_offers', ['id' => $offer->id, 'status' => 'expired']);
+        // Sweep expires the stale offers, then re-dispatch revives them as
+        // fresh sent offers for the same broadcast audience.
         $this->assertDatabaseCount('driver_job_offers', 2);
         $this->assertDatabaseHas('driver_job_offers', [
             'order_id' => $order->id,
             'leg' => 'pickup',
             'driver_id' => $firstDriver->id,
-            'status' => 'expired',
+            'status' => 'sent',
         ]);
         $this->assertDatabaseHas('driver_job_offers', [
             'order_id' => $order->id,
@@ -133,6 +142,7 @@ class DispatchTest extends OrderTestCase
             'driver_id' => $nextDriver->id,
             'status' => 'sent',
         ]);
+        $this->assertTrue(DriverJobOffer::query()->where('order_id', $order->id)->where('expires_at', '>', now())->exists());
     }
 
     private function availableDriver(string $lat, string $lng): Driver

@@ -130,8 +130,8 @@ DRIVER APP:
 │                          │ مكتملة: assignments?scope=completed     │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ عروض المهام              │ GET /driver/jobs                       │
-│ (قريبة منه)              │ POST /driver/jobs/{offer}/accept|reject│
-│                          │ → العروض بتنتهي — حدّث polling        │
+│ (بتوصل لكل السواقين      │ POST /driver/jobs/{offer}/accept|reject│
+│  المؤهلين — broadcast)   │ → أول accept يكسب، الباقي expired       │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ المهمة النشطة — Pickup   │ POST /driver/location {lat,lng}        │
 │                          │ → كل ~30s طول en_route/arrived         │
@@ -142,13 +142,11 @@ DRIVER APP:
 ├──────────────────────────┼────────────────────────────────────────┤
 │ المهمة النشطة — Delivery │ نفس /location ping                     │
 │                          │ POST /driver/assignments/{id}/deliver  │
-│                          │ POST /driver/assignments/{id}/handover │
-│                          │ → تسليم الكاش للمغسلة                  │
-│                          │ POST /driver/assignments/{id}/         │
-│                          │   trip-fee-confirmation (5 SAR كاش)    │
+│                          │ → السائق خلص — مفيش trip-fee steps      │
 ├──────────────────────────┼────────────────────────────────────────┤
-│ الأرباح/المحفظة           │ من الـ assignments + wallet            │
-│                          │ (trip_fee_snapshot flat لكل leg)       │
+│ الأرباح                   │ من الـ assignments                     │
+│                          │ (trip_fee_snapshot = رسوم المنطقة      │
+│                          │  pickup_fee/delivery_fee لكل leg)      │
 └──────────────────────────┴────────────────────────────────────────┘
 
 LAUNDRY PANEL (role=laundry — owner + staff):
@@ -176,8 +174,9 @@ LAUNDRY PANEL (role=laundry — owner + staff):
 │                          │ GET /laundry/orders/{id}/adjustments   │
 │                          │ POST /laundry/orders/{id}/adjustments  │
 ├──────────────────────────┼────────────────────────────────────────┤
-│ تأكيد استلام trip_fee    │ POST /laundry/assignments/{id}/        │
-│                          │   trip-fee-paid                        │
+│ استلام الكاش من السائق   │ POST /laundry/orders/{id}/receipt       │
+│ (المغسلة بتأكد)          │ → cash_handed_amount = الكاش − رسوم     │
+│                          │   السائق (pickup_fee + delivery_fee)    │
 └──────────────────────────┴────────────────────────────────────────┘
 
 ADMIN PANEL (ويب — role=admin، حساب واحد):
@@ -211,7 +210,7 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 ├──────────────────────────┼────────────────────────────────────────┤
 │ الإعدادات                │ GET /admin/settings                    │
 │ (super admin بس)         │ PATCH /admin/settings/{key}            │
-│                          │ → platform.fee | driver.trip_fee | ... │
+│                          │ → platform.fee | driver.offer_expiry..│
 ├──────────────────────────┼────────────────────────────────────────┤
 │ مناطق التوصيل            │ CRUD /admin/zones                      │
 │                          │ PATCH /admin/zones/{id}/delivery-fees  │
@@ -316,8 +315,10 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
   → cash_collected = المبلغ الكاش اللي استلمته من العميل
 - Handover: POST /driver/assignments/{id}/handover — تسليم الكاش للمغسلة
 - Delivery leg: POST /driver/assignments/{id}/deliver
-- Trip fee: POST /driver/assignments/{id}/trip-fee-confirmation
-  → تأكيد استلام 5 SAR كاش من المغسلة
+  → السائق بياخد رسوم المنطقة (pickup_fee + delivery_fee) من الكاش
+    المحصّل — مفيش trip-fee confirmation endpoints
+- Driver earnings: trip_fee_snapshot لكل leg = رسوم المنطقة
+  (pickup_fee للاستلام / delivery_fee للتوصيل)
 - Home/stats: GET /driver/stats → {availability, rating_avg, rating_count,
   completed_orders, active_assignments, available_offers,
   today_earnings, total_earnings} — للبانر + 3 مربعات
@@ -349,7 +350,9 @@ awaiting_delivery_driver → out_for_delivery → delivered
 ---------------------------------------------------------------------
 - العميل يدفع platform_fee أونلاين بس (3 SAR default — من /config)
 - الباقي cash_amount_due كاش للسائق — توضحه في تأكيد الطلب
-- السائق ياخد trip_fee 5 SAR كاش من المغسلة لكل leg
-- المغسلة تأكد استلام trip_fee → /laundry/assignments/{id}/trip-fee-paid
+- Dispatch = broadcast لكل السائقين المؤهلين — أول accept يكسب
+- السائق ياخد pickup_fee + delivery_fee (رسوم منطقته) من الكاش المحصّل
+- لما المغسلة تأكد الاستلام (POST /laundry/orders/{id}/receipt)
+  → cash_handed_amount = الكاش − رسوم السائق = اللي للمغسلة
 - مفيش خصم من محفظة العميل — ده cash-flow record بس
 =====================================================================

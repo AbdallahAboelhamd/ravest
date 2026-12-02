@@ -14,7 +14,6 @@ use Modules\Logistics\Http\Requests\DriverLocationRequest;
 use Modules\Logistics\Http\Requests\DriverOfferDecisionRequest;
 use Modules\Logistics\Http\Requests\DriverPickupHandoverRequest;
 use Modules\Logistics\Http\Requests\DriverPickupRequest;
-use Modules\Logistics\Http\Requests\DriverTripFeeConfirmationRequest;
 use Modules\Logistics\Http\Requests\UpdateDriverAvailabilityRequest;
 use Modules\Logistics\Http\Resources\DriverAssignmentResource;
 use Modules\Logistics\Http\Resources\DriverJobOfferResource;
@@ -147,13 +146,6 @@ class DriverController extends Controller
         abort_if($signaturePath === false, 500, 'Unable to store the delivery signature.');
 
         return new OrderDeliveryResource($operations->deliver($assignment, $request->user()->id, (string) ($validated['code'] ?? ''), $signaturePath));
-    }
-
-    public function confirmTripFee(DriverTripFeeConfirmationRequest $request, DriverAssignment $assignment, DriverOperationsService $operations): DriverAssignmentResource
-    {
-        $this->authorize('operate', $assignment);
-
-        return new DriverAssignmentResource($operations->confirmTripFeeReceived($assignment, $request->user()->id));
     }
 
     public function reassign(AdminReassignDriverRequest $request, Order $order, DispatchService $dispatch): DriverAssignmentResource

@@ -68,9 +68,10 @@ class DriverCashFlowTest extends OrderTestCase
         $operations->ping($user->id, '27.5000001', '41.5000001');
     }
 
-    public function test_pickup_cash_is_handed_to_laundry_and_trip_fee_is_confirmed_by_both_parties(): void
+    public function test_pickup_cash_is_split_between_driver_fees_and_laundry_share(): void
     {
         [$driverUser, $order, $assignment] = $this->pickupAssignment();
+        $order->update(['pickup_fee' => '8.00', 'delivery_fee' => '12.00']);
         $operations = app(DriverOperationsService::class);
         $operations->collectCashAndVerifyPickup($assignment, $driverUser->id, '123456');
         $operations->handPickupToLaundry($assignment, $driverUser->id, ['pieces_count' => 3, 'weight_kg' => '1.250']);
@@ -78,18 +79,20 @@ class DriverCashFlowTest extends OrderTestCase
         LaundryStaff::factory()->create(['laundry_id' => $order->laundry_id, 'user_id' => $laundryStaffUser->id, 'permissions' => ['orders.manage']]);
 
         $pickup = $operations->confirmLaundryReceipt($assignment, $laundryStaffUser->id);
-        $paid = $operations->confirmTripFeePaid($assignment->fresh(), $laundryStaffUser->id);
-        $confirmed = $operations->confirmTripFeeReceived($paid, $driverUser->id);
 
+        // Driver keeps pickup_fee + delivery_fee (20.00) out of the 57.50
+        // collected; the laundry receives the remaining 37.50.
+        $this->assertSame('57.50', $pickup->cash_collected_amount);
+        $this->assertSame('37.50', $pickup->cash_handed_amount);
         $this->assertNotNull($pickup->cash_handed_to_laundry_at);
         $this->assertNotNull($pickup->laundry_received_at);
         $this->assertSame(OrderStatus::PickedUp, $order->fresh()->status);
-        $this->assertNotNull($confirmed->trip_fee_paid_at);
-        $this->assertNotNull($confirmed->trip_fee_confirmed_at);
-        $this->assertNull($confirmed->is_active);
+        $this->assertNotNull($assignment->fresh()->trip_fee_paid_at);
+        $this->assertNotNull($assignment->fresh()->trip_fee_confirmed_at);
+        $this->assertNull($assignment->fresh()->is_active);
     }
 
-    public function test_delivery_requires_code_and_laundry_and_driver_confirm_trip_fee_separately(): void
+    public function test_delivery_requires_code_and_completes_without_trip_fee_confirmation(): void
     {
         $driverUser = $this->userWithRole(UserRole::Driver);
         $driver = Driver::factory()->create(['user_id' => $driverUser->id]);
@@ -99,17 +102,14 @@ class DriverCashFlowTest extends OrderTestCase
         $assignment = DriverAssignment::factory()->create([
             'order_id' => $order->id, 'driver_id' => $driver->id, 'leg' => 'delivery', 'status' => 'arrived', 'is_active' => 1,
         ]);
-        $laundryStaffUser = $this->userWithRole(UserRole::Laundry);
-        LaundryStaff::factory()->create(['laundry_id' => $order->laundry_id, 'user_id' => $laundryStaffUser->id, 'permissions' => ['orders.manage']]);
         Event::fake([OrderCompleted::class]);
 
         $delivery = app(DriverOperationsService::class)->deliver($assignment, $driverUser->id, '654321', null);
-        $paid = app(DriverOperationsService::class)->confirmTripFeePaid($assignment->fresh(), $laundryStaffUser->id);
 
         $this->assertNotNull($delivery->verified_at);
         $this->assertSame(OrderStatus::Delivered, $order->fresh()->status);
-        $this->assertNotNull($paid->trip_fee_paid_at);
-        $this->assertNull($paid->trip_fee_confirmed_at);
+        $this->assertNotNull($assignment->fresh()->trip_fee_paid_at);
+        $this->assertNotNull($assignment->fresh()->trip_fee_confirmed_at);
         Event::assertDispatched(OrderCompleted::class);
     }
 

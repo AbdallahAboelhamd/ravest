@@ -13,6 +13,8 @@ use Modules\Billing\Enums\WalletTransactionReason;
 use Modules\Billing\Events\OrderSettled;
 use Modules\Billing\Models\OrderSettlement;
 use Modules\Billing\Models\Payment;
+use Modules\Logistics\Models\DriverAssignment;
+use Modules\Logistics\Models\OrderPickup;
 use Modules\Orders\Models\Order;
 use RuntimeException;
 
@@ -39,13 +41,26 @@ class SettlementService implements SettlementServiceContract
 
             $platformFeeCollected = $this->platformFeeCollected($orderId, (string) $order->platform_fee);
 
+            // Physical-cash milestones recorded by logistics: the driver
+            // collected cash_amount_due at pickup, kept the leg fees
+            // (pickup_fee + delivery_fee), and handed the remainder to the
+            // laundry. Driver leg fees come from the completed assignments.
+            $pickup = OrderPickup::query()->where('order_id', $orderId)->first();
+            $assignments = DriverAssignment::query()
+                ->where('order_id', $orderId)->latest('id')->get()
+                ->unique(fn ($a) => $a->leg->value)->keyBy(fn ($a) => $a->leg->value);
+
             $settlement = OrderSettlement::query()->create([
                 'order_id' => $orderId,
                 'status' => 'settled',
                 'settled_at' => CarbonImmutable::now(),
                 'platform_fee_collected' => $platformFeeCollected->toString(),
                 'cash_amount_due' => $order->cash_amount_due,
+                'cash_collected' => $pickup?->cash_collected_amount,
+                'cash_handed_to_laundry' => $pickup?->cash_handed_amount,
                 'laundry_price' => $order->items_subtotal,
+                'pickup_trip_fee_paid' => $assignments->get('pickup')?->trip_fee_snapshot,
+                'delivery_trip_fee_paid' => $assignments->get('delivery')?->trip_fee_snapshot,
                 'points_discount_borne_by_platform' => $order->points_discount,
                 'platform_net' => $platformFeeCollected->toString(),
             ]);

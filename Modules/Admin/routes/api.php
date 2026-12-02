@@ -35,7 +35,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->name('admin.users.status');
 
     // Settings: view for admin staff, edit for super admin only
-    // (platform.fee / driver.trip_fee drive the cash model).
+    // (platform.fee drives the online platform-fee part of the cash model).
     Route::middleware('can:settings.view')->get('admin/settings', [SettingAdminController::class, 'index'])
         ->name('admin.settings.index');
     Route::middleware('can:settings.edit')->patch('admin/settings/{key}', [SettingAdminController::class, 'update'])

@@ -7,7 +7,8 @@
 > NO order-amount charges, NO chargeAdjustment for price diffs (cash).
 > `order_settlements` = cash-flow record (not wallet distribution).
 > `wallet_transactions` generated from platform_fee ONLY — no driver/laundry
-> order-earnings ledger entries. `driver.trip_fee` setting = per-leg cash fee.
+> order-earnings ledger entries. Driver leg fees = zone `pickup_fee`/`delivery_fee`
+> kept from collected cash (no `driver.trip_fee` setting).
 > Platform fee refund on cancel before driver pickup; no cancel after cash.
 
 > **MANDATORY FIRST STEP**: Read `AGENT_ENGINEERING_RULES.md`, then `docs/module-contracts.md` (ESPECIALLY §0.2 Cash Model), `docs/conventions.md`, `docs/04-database-schema.md` (Billing + Engagement + Admin sections), `docs/security.md`, `docs/features.md`.
@@ -66,7 +67,7 @@
 - `daily_stats`: nightly scheduled aggregate; admin reports read it.
 
 ### Phase 5 — Admin endpoints + Tests + Delivery
-- Admin: users, settings CRUD (`SettingsRegistry` type/min/max enforced; every edit → `Audit::record` + cache invalidate) — **`platform.fee` and `driver.trip_fee` MUST be editable by super admin** (they drive the cash model), audit-logs, payouts mark-paid, complaints queue, reports from `daily_stats`.
+- Admin: users, settings CRUD (`SettingsRegistry` type/min/max enforced; every edit → `Audit::record` + cache invalidate) — **`platform.fee` MUST be editable by super admin** (it drives the cash model), audit-logs, payouts mark-paid, complaints queue, reports from `daily_stats`.
 - `is_public` settings via public config endpoint — never leak internal values.
 - Feature tests: webhook idempotency (same event twice = one payment), settlement math, wallet lock+unique, payout hold/reverse, referral timing, points cap, rating unique, complaint→refund→reverse chain.
 - `pint`, `php artisan test`, update `docs/features.md`, delivery report.

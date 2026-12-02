@@ -18,7 +18,6 @@ use Modules\Logistics\Http\Requests\LaundryOrderActionRequest;
 use Modules\Logistics\Http\Requests\LaundryOrdersIndexRequest;
 use Modules\Logistics\Http\Requests\OrderPriceAdjustmentRequest;
 use Modules\Logistics\Http\Requests\RejectLaundryOrderRequest;
-use Modules\Logistics\Http\Resources\DriverAssignmentResource;
 use Modules\Logistics\Http\Resources\OrderPickupResource;
 use Modules\Logistics\Models\DriverAssignment;
 use Modules\Logistics\Services\DriverOperationsService;
@@ -76,13 +75,6 @@ class LaundryOrderController extends Controller
         $assignment = DriverAssignment::query()->where('order_id', $order->id)->where('leg', 'pickup')->where('is_active', 1)->firstOrFail();
 
         return new OrderPickupResource($operations->confirmLaundryReceipt($assignment, $request->user()->id));
-    }
-
-    public function tripFeePaid(LaundryOrderActionRequest $request, DriverAssignment $assignment, DriverOperationsService $operations): DriverAssignmentResource
-    {
-        $this->authorize('operate', $assignment);
-
-        return new DriverAssignmentResource($operations->confirmTripFeePaid($assignment, $request->user()->id));
     }
 
     public function approveAdjustment(CustomerAdjustmentDecisionRequest $request, OrderPriceAdjustment $adjustment, LaundryOperationsService $operations): OrderPriceAdjustmentResource

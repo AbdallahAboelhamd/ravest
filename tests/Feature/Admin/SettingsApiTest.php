@@ -15,7 +15,7 @@ class SettingsApiTest extends AdminTestCase
         $keys = array_keys($response->json('data'));
 
         $this->assertContains('platform.fee', $keys, 'platform.fee is is_public=true');
-        $this->assertNotContains('driver.trip_fee', $keys, 'driver.trip_fee must never leak');
+        $this->assertNotContains('driver.offer_expiry_minutes', $keys, 'internal driver settings must never leak');
         $this->assertNotContains('payout.hold_hours', $keys);
     }
 
@@ -32,7 +32,7 @@ class SettingsApiTest extends AdminTestCase
             ->assertOk();
     }
 
-    public function test_super_admin_can_edit_platform_fee_and_driver_trip_fee(): void
+    public function test_super_admin_can_edit_platform_fee_and_offer_expiry(): void
     {
         $admin = $this->userWithRole(UserRole::Admin);
 
@@ -40,13 +40,13 @@ class SettingsApiTest extends AdminTestCase
             ->assertOk()
             ->assertJsonPath('data.value', 4);
 
-        $this->actingAs($admin)->patchJson('/api/v1/admin/settings/driver.trip_fee', ['value' => 7])
+        $this->actingAs($admin)->patchJson('/api/v1/admin/settings/driver.offer_expiry_minutes', ['value' => 7])
             ->assertOk()
             ->assertJsonPath('data.value', 7);
 
         // Cache invalidated: the accessor sees the new values immediately.
         $this->assertSame(4, Settings::int('platform.fee'));
-        $this->assertSame(7, Settings::int('driver.trip_fee'));
+        $this->assertSame(7, Settings::int('driver.offer_expiry_minutes'));
     }
 
     public function test_setting_edits_are_audited(): void

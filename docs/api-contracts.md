@@ -256,7 +256,6 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | POST | `/driver/assignments/{assignment}/pickup` | {pickup_code, cash_collected} — كود العميل + كاش مستلم |
 | POST | `/driver/assignments/{assignment}/handover` | تسليم الكاش للمغسلة |
 | POST | `/driver/assignments/{assignment}/deliver` | تأكيد التسليم |
-| POST | `/driver/assignments/{assignment}/trip-fee-confirmation` | تأكيد استلام trip_fee كاش |
 | GET | `/driver/documents` | مستندات السائق (paginated) |
 | POST | `/driver/documents` | رفع مستند — multipart: `type` (national_id\|license\|vehicle_registration\|insurance) + `file` (pdf/jpg/png ≤5MB) + `expires_at?` → `pending` |
 | DELETE | `/driver/documents/{document}` | حذف مستند `pending`/`rejected` بس (الملف يُحذف من التخزين) |
@@ -278,7 +277,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | PATCH | `/admin/users/{user}/status` | `users.suspend` | `active|suspended` → audit |
 | DELETE | `/admin/users/{user}` | `users.manage` | soft-delete (لا يمكن حذف النفس) → audit |
 | GET | `/admin/settings` | `settings.view` | كل الإعدادات + حدود الـ registry (min/max) |
-| PATCH | `/admin/settings/{key}` | `settings.edit` | تعديل قيمة — الـ registry يفرض النوع والحدود → audit + cache invalidate. **`platform.fee` و`driver.trip_fee` للـ super admin فقط (admin role)** |
+| PATCH | `/admin/settings/{key}` | `settings.edit` | تعديل قيمة — الـ registry يفرض النوع والحدود → audit + cache invalidate. **`platform.fee` للـ super admin فقط (admin role)** |
 | GET | `/admin/audit-logs` | `audit.view` | عارض سجل التدقيق — فلاتر `action`/`subject_type`/`actor_user_id` |
 | GET | `/admin/payouts` | `payouts.view` | قائمة الدفعات — فلتر `status` |
 | POST | `/admin/payouts/{payout}/mark-paid` | `payouts.mark_paid` | `{reference}` مطلوب — 409 لو مش pending/processing |
@@ -294,7 +293,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | POST | `/admin/driver-documents/{document}/reject` | `drivers.approve` | `{reason}` إلزامي → audit |
 
 ### `GET /config` — عام (بدون auth)
-يرجّع إعدادات `is_public` فقط: `{ "data": { "platform.fee": 3, ... } }` — الإعدادات الداخلية (`driver.trip_fee`، `payout.*`) لا تُسرَّب أبداً.
+يرجّع إعدادات `is_public` فقط: `{ "data": { "platform.fee": 3, ... } }` — الإعدادات الداخلية (`driver.*`، `payout.*`) لا تُسرَّب أبداً.
 
 ---
 
@@ -302,5 +301,5 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 
 - **ترقيم الحالة** `orders.status`: `pending_payment → created → awaiting_laundry_accept → ... → delivered` (12 حالة — التفاصيل في `module-contracts.md` §4).
 - **Events** (§6 contracts): `OrderPlaced`, `OrderStatusChanged`, `OrderCancelled`, `OrderCompleted`*, `PaymentConfirmed`, `PaymentFailed`, `RefundIssued`, `OrderSettled`, `RatingSubmitted`* — * = Phase 4/5.
-- **Cash model v0.2**: العميل يدفع `platform_fee` بس أونلاين؛ `cash_amount_due` كاش للسائق؛ `driver.trip_fee` كاش من المغسلة لكل leg.
+- **Cash model v0.2**: العميل يدفع `platform_fee` بس أونلاين؛ `cash_amount_due` كاش للسائق. **Dispatch = broadcast** لكل السائقين المؤهلين (approved + online + مستندات + فاضي) — أول accept يكسب atomic. السائق ياخد `pickup_fee`/`delivery_fee` بتاعة كل leg من الكاش المحصّل ويحتفظ بيها؛ الباقي (`cash_handed_amount`) يتسلم للمغسلة. مفيش trip-fee endpoints — `trip_fee_paid_at`/`confirmed_at` بتتسجل تلقائياً عند إتمام الـ leg.
 - **Worktrees/branches**: `main` = المنسّق · `codex` = Catalog+Orders+Logistics+LaundryOps · `mistral` = Billing+Engagement+Admin+Notifications.

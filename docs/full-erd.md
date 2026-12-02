@@ -302,7 +302,7 @@ erDiagram
         decimal points_discount
         decimal total "= cash_amount_due"
         decimal platform_fee "snapshot — admin setting platform.fee"
-        decimal cash_amount_due "laundry + both trip fees — paid cash to driver"
+        decimal cash_amount_due "laundry total + zone leg fees — paid cash to driver"
         string payment_status "pending|paid|refunded — platform fee only"
         timestamp paid_at nullable "platform fee paid_at"
         timestamp platform_fee_paid_at nullable
@@ -375,6 +375,7 @@ erDiagram
         int code_attempts default 0
         json photos
         decimal cash_collected_amount nullable "driver confirmed cash received from customer"
+        decimal cash_handed_amount nullable "cash minus driver leg fees — handed to laundry"
         timestamp cash_collected_at nullable
         timestamp cash_handed_to_laundry_at nullable
         text condition_notes nullable
@@ -490,15 +491,15 @@ erDiagram
         string cancelled_by_role nullable
         string cancel_reason nullable
         boolean driver_compensable nullable
-        decimal trip_fee_snapshot nullable "cash model — flat fee per leg"
+        decimal trip_fee_snapshot nullable "cash model — zone leg fee (pickup_fee/delivery_fee)"
         decimal distance_km
         string distance_source "google|haversine_fallback"
         decimal weight_kg nullable
-        decimal earned_amount nullable "trip fee (cash) — from driver.trip_fee setting"
+        decimal earned_amount nullable "leg fee (cash) — kept from collected cash"
         decimal trip_fee_snapshot nullable
         timestamp earned_calculated_at nullable
-        timestamp trip_fee_paid_at nullable "laundry paid driver in cash"
-        timestamp trip_fee_confirmed_at nullable "driver confirmed receipt in app"
+        timestamp trip_fee_paid_at nullable "auto-set on leg completion — fee retained from cash"
+        timestamp trip_fee_confirmed_at nullable "auto-set on leg completion"
         UNIQUE(order_id, leg, is_active)
     }
 

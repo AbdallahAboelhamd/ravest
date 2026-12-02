@@ -32,7 +32,7 @@
 | العمود | المعنى |
 |---|---|
 | `platform_fee` | رسوم المنصة snapshot وقت الطلب (من settings `platform.fee` — يحدده السوبر أدمن) |
-| `cash_amount_due` | إجمالي الكاش اللي العميل يدفعه للسائق = laundry_total + pickup_trip_fee + delivery_trip_fee |
+| `cash_amount_due` | إجمالي الكاش اللي العميل يدفعه للسائق = laundry_total + pickup_fee + delivery_fee + extra_fee + VAT |
 | `platform_fee_paid_at` | وقت تأكيد دفع الرسوم أونلاين |
 | `cash_collected_at` / `cash_collected_by` | تأكيد السائق لاستلام الكاش من العميل (في order_pickups) |
 | `cash_handed_to_laundry_at` | تأكيد المغسلة لاستلام سعر الغسيل |
@@ -58,16 +58,17 @@
 ### `wallets` / `payouts` / `payout_accounts`
 
 - تفضل موجودة بس لاستخدامات المنصة: إيراد الرسوم + أي عمولات/اشتراكات مستقبلية.
-- **مفيش محافظ لأرباح الطلبات** — السائق بياخد أجرة المشوار كاش من المغسلة،
-  والمغسلة بتستلم سعر الغسيل كاش. لو احتجنا تسوية عمولات % مع المغاسل لاحقاً
+- **مفيش محافظ لأرباح الطلبات** — السائق بيخصم رسوم الـ leg (`pickup_fee`/`delivery_fee`)
+  من الكاش اللي حصّله من العميل ويسلّم الباقي (`cash_handed_amount`) للمغسلة. لو احتجنا تسوية عمولات % مع المغاسل لاحقاً
   → تتضاف كـ `commissions` على اشتراك/فاتورة منفصلة (معلّق — القسم 11).
 
 ### `driver_assignments` — أجرته بقت كاش
 
-- `earned_amount` → يتفسر كـ **أجرة المشوار الكاشية** (`trip_fee_snapshot` = 5 ر.س
-  من settings `driver.trip_fee` — يحدده الأدمن).
-- إضافات: `trip_fee_paid_at` (المغسلة دفعت) + `trip_fee_confirmed_at`
-  (السائق أكّد الاستلام في الأب — تأكيد واحد لكل طرف).
+- `earned_amount` → يتفسر كـ **أجرة المشوار الكاشية** (`trip_fee_snapshot` =
+  رسوم المنطقة للـ leg: `pickup_fee` للاستلام / `delivery_fee` للتوصيل —
+  بيتحجزها السائق من الكاش المحصّل والباقي يتسلم للمغسلة كـ `cash_handed_amount`).
+- إضافات: `trip_fee_paid_at` + `trip_fee_confirmed_at` — بتتسجل تلقائياً
+  عند إتمام الـ leg (الرسوم محسومة من الكاش، مفيش تأكيد يدوي).
 - السائق بيأكد كمان استلام الكاش من العميل في `order_pickups`
   (`cash_collected_amount`, `cash_collected_at`).
 
@@ -109,7 +110,7 @@
 | المفتاح | الافتراضي | الوصف |
 |---|---|---|
 | `platform.fee` | 3 ر.س | رسوم المنصة لكل طلب — يحددها السوبر أدمن |
-| `driver.trip_fee` | 5 ر.س | أجرة كل مشوار (استلام/توصيل) — كاش للمغسلة للسائق |
+| — | — | رسوم السائق = `pickup_fee`/`delivery_fee` بتاعة المنطقة (مش إعداد) |
 
 ### المخاطر/الثغرات المقبولة (موثقة)
 
@@ -422,7 +423,7 @@ Phase 0: `NullZoneResolver` بيرجع `null`.
 4. cron في A يلغي طلبات `pending_payment` المنتهية.
 
 **ب) القبول والاستلام**
-`laundry accepts` (B endpoint → `OrderStateMachine`) ← تلقائي `awaiting_pickup_driver` ← B يبدأ dispatch (broadcast لأقرب N سائق، أول قبول يفوز بـ atomic update) ← `DriverAssigned` ← السائق يؤكد الاستلام بالكود ← `pickup_in_transit` ← المغسلة تؤكد ← `picked_up`.
+`laundry accepts` (B endpoint → `OrderStateMachine`) ← تلقائي `awaiting_pickup_driver` ← B يبدأ dispatch (**broadcast لكل السائقين المؤهلين** — approved + online + مستندات معتمدة + بلا مهمة نشطة؛ أول accept يكسب بـ `lockForUpdate` + unique constraint، والباقي يتحول expired) ← `DriverAssigned` ← السائق يؤكد الاستلام بالكود + الكاش ← `pickup_in_transit` ← المغسلة تؤكد ← `picked_up`.
 
 **ج) الغسيل والسعر النهائي**
 المغسلة تسجّل الفعلي ← B يستدعي `OrderPricingService::recordActuals` (يكتب `order_items.actual_*` في جهة A) ثم `recalculateFromActuals` ← B ينشئ `order_price_adjustments`: أقل ← `auto_approved` (استرداد)، أعلى ≤ `price_adjustment.auto_approve_threshold_percent` ← `auto_approved` (يتحصّل الفرق)، أعلى من كده ← `pending_customer` (ينتظر العميل) ← `PriceAdjustmentDecided`.
@@ -478,8 +479,8 @@ Phase 0: `NullZoneResolver` بيرجع `null`.
 | Phase 0 | `vat.inclusive` / `vat.rate` | `true` / 15% |
 | Phase 0 | `app.min_version.ios` / `.android`، `app.maintenance_mode`، `support.hours` | — |
 | A | `laundry.accept_timeout_minutes`، `payment.pending_expiry_minutes` | — |
-| B | `driver.rate_per_kg`، `driver.rate_per_km`، `driver.cancel_compensation` | `driver.cancel_compensation = 0` |
-| B | `driver.offer_expiry_minutes`، `driver.dispatch_n`، `driver.dispatch_radius_km` | 5 دقائق |
+| B | `driver.cancel_compensation` | `driver.cancel_compensation = 0` |
+| B | `driver.offer_expiry_minutes` | 5 دقائق |
 | B | `price_adjustment.auto_approve_threshold_percent` | — |
 | C | `commission.default` | 15% |
 | C | `payout.min_amount` / `payout.hold_hours` | 50 ر.س / 0 |

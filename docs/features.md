@@ -43,11 +43,11 @@
 |---|---|---|---|
 | F-30 | تسجيل سائق + مستندات | 🔄 | رفع/عرض/حذف مستندات السائق ✅ — تسجيل السائق (onboarding) لاحقاً |
 | F-31 | حالة التوفر (online/offline) | ✅ | يتطلب اعتماد السائق واكتمال المستندات السارية |
-| F-32 | استقبال مهام (قريبة/مسندة) | ✅ | nearest-driver offers مع انتهاء تلقائي |
-| F-33 | قبول/رفض طلب | ✅ | قبول ذري؛ الرفض يعيد dispatch لسائق تالٍ |
+| F-32 | استقبال مهام (broadcast) | ✅ | عرض لكل السائقين المؤهلين — أول accept يكسب atomic |
+| F-33 | قبول/رفض طلب | ✅ | قبول ذري؛ الباقي يتحول expired، والـ sweep يعيد البث |
 | F-34 | استلام (weight/photos/OTP verify) | ✅ | تأكيد OTP والكاش، صور خاصة، والوزن الفعلي |
 | F-35 | توصيل (signature/OTP) | ✅ | كود أو توقيع محفوظ على قرص خاص |
-| F-36 | أرباح: أجرة مشوار كاشية ثابتة | ✅ | **cash model v0.2** — `trip_fee_snapshot` لكل leg، بلا kg/km |
+| F-36 | أرباح: رسوم المنطقة من الكاش | ✅ | **cash model** — `trip_fee_snapshot` = `pickup_fee`/`delivery_fee` لكل leg، السائق يخصمها من الكاش والباقي للمغسلة (`cash_handed_amount`) |
 | F-37 | تتبع المسار | ✅ | location pings أثناء assignment نشط، throttled واحتفاظ 7 أيام |
 
 ## Laundry Panel
@@ -71,7 +71,7 @@
 | F-52 | مراقبة الطلبات لحظياً | ⬜ | |
 | F-53 | إعادة تعيين سائق | ✅ | يلغي assignment الحالي ويعيد استخدام المسافة وأجرة leg snapshot |
 | F-54 | مناطق التوصيل ورسومها | ✅ | إدارة مناطق الخدمة ورسوم الاستلام والتوصيل |
-| F-55 | العمولات (منصة/سائق/مغسلة) | ⏸️ | cash model v0.2 — مفيش عمولات؛ رسوم منصة ثابتة `platform.fee` + `driver.trip_fee` كاشية |
+| F-55 | العمولات (منصة/سائق/مغسلة) | ⏸️ | cash model — مفيش عمولات؛ رسوم منصة `platform.fee` أونلاين + رسوم السائق = رسوم المنطقة من الكاش |
 | F-56 | المستحقات والدفعات | ✅ | Settlements + Wallets + Payouts + Invoices — `/admin/payouts` mark-paid/mark-failed |
 | F-57 | التقارير والإحصائيات | ✅ | `/admin/reports/daily` من daily_stats (platform/laundry/zone) + `/config` العام |
 | F-58 | الشكاوى | ✅ | queue الأدمن `/admin/complaints` — resolve (مع استرداد) / reject + audit |

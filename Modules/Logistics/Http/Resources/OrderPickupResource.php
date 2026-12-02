@@ -13,6 +13,7 @@ class OrderPickupResource extends JsonResource
             'order_id' => $this->order_id,
             'received_at' => $this->received_at,
             'cash_collected_amount' => $this->cash_collected_amount,
+            'cash_handed_amount' => $this->cash_handed_amount,
             'cash_collected_at' => $this->cash_collected_at,
             'handed_to_laundry_at' => $this->handed_to_laundry_at,
             'laundry_received_at' => $this->laundry_received_at,
