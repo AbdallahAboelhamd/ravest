@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
             CategoriesSeeder::class,
             GarmentTypesSeeder::class,
             ServiceZonesSeeder::class,
+            ContentSeeder::class,
         ]);
     }
 }
