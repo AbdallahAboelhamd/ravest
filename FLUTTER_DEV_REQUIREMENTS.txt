@@ -120,10 +120,14 @@ DRIVER APP:
 │ زرار "انت متصل الآن"     │ PUT /driver/availability {availability} │
 │ (online/offline)         │ → online يتطلب مستندات معتمدة          │
 ├──────────────────────────┼────────────────────────────────────────┤
-│ الخريطة + الطلبات        │ GET /driver/jobs (العروض المتاحة)       │
+│ الخريطة + الطلبات        │ GET /driver/jobs (العروض = tab "جديدة")│
 │ المتاحة/اللي وصلت        │ GET /driver/assignments?scope=active   │
-│                          │ → "استلام" = POST /driver/jobs/{id}/   │
-│                          │   accept                               │
+│                          │ → tab "الحالية" — "استلام" =            │
+│                          │   POST /driver/jobs/{id}/accept         │
+├──────────────────────────┼────────────────────────────────────────┤
+│ مهامي — تبويبات          │ جديدة: GET /driver/jobs                 │
+│                          │ حالية: assignments?scope=active         │
+│                          │ مكتملة: assignments?scope=completed     │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ عروض المهام              │ GET /driver/jobs                       │
 │ (قريبة منه)              │ POST /driver/jobs/{offer}/accept|reject│
