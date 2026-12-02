@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Admin\Database\Factories\FaqFactory;
 use Modules\Admin\Database\Factories\PolicyFactory;
 use Modules\Admin\Models\PolicyAcceptance;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ContentTest extends TestCase
@@ -37,6 +38,34 @@ class ContentTest extends TestCase
         $this->getJson('/api/v1/policies/terms')
             ->assertOk()
             ->assertJsonPath('data.version', '1');
+    }
+
+    public function test_policies_filter_by_audience_for_the_signed_in_role(): void
+    {
+        PolicyFactory::new()->slug('terms')->create();
+        PolicyFactory::new()->slug('driver_earnings')->create(['audience' => 'driver']);
+        Role::findOrCreate('customer', 'web');
+        Role::findOrCreate('driver', 'web');
+        $customer = User::factory()->create();
+        $customer->assignRole('customer');
+        $driver = User::factory()->create();
+        $driver->assignRole('driver');
+
+        // Guests only see 'all' policies.
+        $this->getJson('/api/v1/policies')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.slug', 'terms');
+
+        // Customers still only see 'all'.
+        $this->actingAs($customer)->getJson('/api/v1/policies')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        // Drivers additionally see driver-targeted policies.
+        $this->actingAs($driver)->getJson('/api/v1/policies')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
     }
 
     public function test_accepting_a_policy_records_the_acceptance(): void

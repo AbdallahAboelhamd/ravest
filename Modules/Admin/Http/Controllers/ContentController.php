@@ -26,11 +26,18 @@ class ContentController extends BaseController
         );
     }
 
-    public function policies(): AnonymousResourceCollection
+    public function policies(Request $request): AnonymousResourceCollection
     {
+        // Audience filter: guests and 'all'-audience policies are public;
+        // role-targeted policies (e.g. driver earnings policy) only list for
+        // users holding that role.
+        $user = $request->user() ?? $request->user('sanctum');
+        $roles = $user?->getRoleNames() ?? collect();
+
         return PolicyResource::collection(
             Policy::query()
                 ->where('is_current', true)
+                ->whereIn('audience', $roles->push('all')->unique()->all())
                 ->orderBy('slug')
                 ->get()
         );

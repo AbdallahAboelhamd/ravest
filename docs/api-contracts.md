@@ -234,7 +234,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | GET/POST | `/customer/support/tickets` (+`/{ticket}/messages`) | ✅ | تذاكر الدعم |
 | GET | `/customer/notifications` | ✅ | إشعارات العميل |
 | POST | `/customer/notifications/{notification}/read` | ✅ | تعليم كمقروء (IDOR-guarded) |
-| GET | `/faqs` · `/policies` · `/policies/{slug}` | — | محتوى عام (faqs النشطة / policies الحالية) |
+| GET | `/faqs` · `/policies` · `/policies/{slug}` | — | محتوى عام (faqs النشطة / policies الحالية — `/policies` بيفلتر بـ `audience`: الضيف والعميل يشوفوا `all` بس، والـ driver يشوف كمان سياساته `audience=driver`) |
 | POST | `/policies/{slug}/accept` | ✅ | قبول سياسة — idempotent (UNIQUE user+policy) |
 
 ---

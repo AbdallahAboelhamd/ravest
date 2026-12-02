@@ -17,6 +17,7 @@ use Modules\Admin\Database\Factories\PolicyFactory;
     'published_at',
     'effective_from',
     'is_current',
+    'audience',
 ])]
 class Policy extends Model
 {

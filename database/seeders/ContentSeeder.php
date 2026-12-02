@@ -38,6 +38,7 @@ class ContentSeeder extends Seeder
                     'published_at' => now(),
                     'effective_from' => now(),
                     'is_current' => true,
+                    'audience' => $policy['audience'] ?? 'all',
                 ]
             );
         }
@@ -131,13 +132,14 @@ class ContentSeeder extends Seeder
         ];
     }
 
-    /** @return array<int, array{slug: string, version: string, title_ar: string, title_en: string, content_ar: string, content_en: string}> */
+    /** @return array<int, array{slug: string, version: string, audience?: string, title_ar: string, title_en: string, content_ar: string, content_en: string}> */
     private function policies(): array
     {
         return [
             [
                 'slug' => 'terms',
                 'version' => '1.0',
+                'audience' => 'all',
                 'title_ar' => 'الشروط والأحكام',
                 'title_en' => 'Terms & Conditions',
                 'content_ar' => <<<'TXT'
@@ -166,6 +168,7 @@ TXT,
             [
                 'slug' => 'privacy',
                 'version' => '1.0',
+                'audience' => 'all',
                 'title_ar' => 'سياسة الخصوصية',
                 'title_en' => 'Privacy Policy',
                 'content_ar' => <<<'TXT'
@@ -187,6 +190,62 @@ We are committed to protecting your personal data:
 4. No selling: your data is never sold or rented.
 5. Your rights: update your data in My Account, or request account deletion via support.
 6. Security: passwords are hashed and all traffic is protected by HTTPS.
+TXT,
+            ],
+            [
+                'slug' => 'driver_customer_conduct',
+                'version' => '1.0',
+                'audience' => 'driver',
+                'title_ar' => 'سياسة التعامل مع العميل',
+                'title_en' => 'Customer Conduct Policy',
+                'content_ar' => <<<'TXT'
+سياسة التعامل مع العميل كسائق في رافست:
+
+1. الاحترافية: التعامل مع العميل بأدب واحترام في جميع مراحل الطلب.
+2. المظهر: ارتداء ملابس لائقة والحفاظ على نظافة المركبة.
+3. المواعيد: الالتزام بوقت الاستلام والتوصيل المتفق عليه.
+4. الكاش: تحصيل المبلغ المستحق من العميل فقط وعدم طلب أي مبالغ إضافية.
+5. الممتلكات: الحفاظ على أمان أغراض العميل وتسليمها بحالة جيدة.
+6. التواصل: استخدام قناة الدعم الرسمية لأي استفسار — ممنوع التواصل outside التطبيق للأغراض الشخصية.
+7. المخالفات: أي إساءة للعميل تؤدي لإيقاف الحساب ومراجعة الإدارة.
+TXT,
+                'content_en' => <<<'TXT'
+Customer conduct policy for Ravest drivers:
+
+1. Professionalism: treat customers politely and respectfully at every stage.
+2. Appearance: wear appropriate clothing and keep the vehicle clean.
+3. Punctuality: stick to the agreed pickup and delivery times.
+4. Cash: collect only the amount due from the customer — never ask for extra.
+5. Property: keep customer items safe and return them in good condition.
+6. Communication: use the official support channel for questions — no off-platform personal contact.
+7. Violations: any abuse toward a customer leads to account suspension pending review.
+TXT,
+            ],
+            [
+                'slug' => 'driver_earnings',
+                'version' => '1.0',
+                'audience' => 'driver',
+                'title_ar' => 'سياسة أرباح المندوب',
+                'title_en' => 'Driver Earnings Policy',
+                'content_ar' => <<<'TXT'
+سياسة أرباح المندوب في رافست:
+
+1. مصدر الأرباح: أجرة كل مشوار (استلام/توصيل) = رسوم المنطقة المحددة للطلب، وتُخصم من الكاش الذي تحصّله من العميل.
+2. التسليم للمغسلة: بعد استلامك للكاش، تحتفظ برسوم المشوارين ويسلّم الباقي للمغسلة — يظهر المبلغ المستحق في إيصال الاستلام.
+3. عدم تأخر التسوية: تسليم الكاش للمغسلة فور الاستلام جزء من واجباتك.
+4. الشفافية: يمكنك مراجعة أرباحك في صفحة "أرباحي" — كل عملية مرتبطة برقم الطلب.
+5. الخسائر: المنصة غير مسؤولة عن الخسارة النقدية بسبب خطأ في تحصيل المبلغ — تحقق من المبلغ قبل التسليم.
+6. التعديلات: قد تتغير رسوم المناطق بإشعار مسبق من الإدارة.
+TXT,
+                'content_en' => <<<'TXT'
+Driver earnings policy for Ravest:
+
+1. Earnings source: each leg's fare (pickup/delivery) equals the order's zone fees, deducted from the cash you collect from the customer.
+2. Laundry handover: after collecting cash, keep both leg fees and hand the remainder to the laundry — the due amount shows on the receipt.
+3. No delayed settlement: handing cash to the laundry immediately is part of your duties.
+4. Transparency: review your earnings on the Earnings page — every entry is tied to an order number.
+5. Losses: the platform is not responsible for cash loss caused by miscounting — verify the amount before handover.
+6. Changes: zone fees may change with prior notice from management.
 TXT,
             ],
         ];

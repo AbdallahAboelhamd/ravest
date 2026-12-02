@@ -150,6 +150,12 @@ DRIVER APP:
 │                          │ → earnings {today|week|month|total}     │
 │                          │ → avg_trip_fare + completed_orders      │
 │                          │ → recent_transactions (آخر 10 legs)     │
+├──────────────────────────┼────────────────────────────────────────┤
+│ الدعم                    │ GET/POST /customer/support/tickets      │
+│                          │ → نفس tickets بتاعة العميل (user-scoped)│
+│                          │ GET /policies → الشروط + الخصوصية +    │
+│                          │   سياسة التعامل مع العميل +            │
+│                          │   سياسة أرباح المندوب (audience=driver)│
 └──────────────────────────┴────────────────────────────────────────┘
 
 LAUNDRY PANEL (role=laundry — owner + staff):

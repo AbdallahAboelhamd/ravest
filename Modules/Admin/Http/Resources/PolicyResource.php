@@ -19,6 +19,7 @@ class PolicyResource extends JsonResource
             'version' => $this->version,
             'published_at' => $this->published_at?->toIso8601String(),
             'effective_from' => $this->effective_from?->toIso8601String(),
+            'audience' => $this->audience,
         ];
     }
 }
