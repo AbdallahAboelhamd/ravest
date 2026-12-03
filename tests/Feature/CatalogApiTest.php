@@ -180,6 +180,49 @@ class CatalogApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_suspending_laundry_hides_it_and_freezes_owner_and_staff(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.approve');
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $staffUser = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id, 'status' => 'approved', 'is_open' => true]);
+        LaundryStaff::factory()->create(['laundry_id' => $laundry->id, 'user_id' => $staffUser->id]);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'suspended')
+            ->assertJsonPath('data.is_open', false);
+
+        $laundry->refresh();
+        $this->assertSame('suspended', $laundry->status);
+        $this->assertSame('suspended', $owner->fresh()->status);
+        $this->assertSame('suspended', $staffUser->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'laundry.suspended', 'subject_id' => $laundry->id]);
+
+        // Suspended laundries disappear from the customer browse.
+        $this->getJson('/api/v1/customer/laundries')->assertOk()->assertJsonCount(0, 'data');
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/reactivate")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved');
+
+        $this->assertSame('approved', $laundry->fresh()->status);
+        $this->assertSame('active', $owner->fresh()->status);
+        $this->assertSame('active', $staffUser->fresh()->status);
+    }
+
+    public function test_suspend_requires_approved_status(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.approve');
+        $laundry = LaundryFactory::new()->create(['status' => 'pending']);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend")
+            ->assertConflict();
+    }
+
     private function userWithRole(UserRole $role): User
     {
         $user = User::factory()->create();

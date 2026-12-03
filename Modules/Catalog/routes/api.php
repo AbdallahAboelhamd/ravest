@@ -95,6 +95,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::middleware('can:laundries.view')->get('admin/laundries', [AdminLaundryController::class, 'index'])->name('admin.laundries.index');
     Route::patch('admin/laundries/{laundry}/approve', [AdminLaundryController::class, 'approve'])->name('admin.laundries.approve');
     Route::patch('admin/laundries/{laundry}/reject', [AdminLaundryController::class, 'reject'])->name('admin.laundries.reject');
+    Route::patch('admin/laundries/{laundry}/suspend', [AdminLaundryController::class, 'suspend'])->name('admin.laundries.suspend');
+    Route::patch('admin/laundries/{laundry}/reactivate', [AdminLaundryController::class, 'reactivate'])->name('admin.laundries.reactivate');
 
     Route::apiResource('admin/zones', AdminServiceZoneController::class)
         ->parameters(['zones' => 'zone'])

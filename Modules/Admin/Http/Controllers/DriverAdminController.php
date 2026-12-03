@@ -40,6 +40,14 @@ class DriverAdminController extends Controller
         $driver->status = DriverStatus::from($request->validated('status'));
         $driver->save();
 
+        // Suspending a driver also freezes the login account; re-approving
+        // restores it (only when the user is currently suspended).
+        if ($driver->status === DriverStatus::Suspended) {
+            $driver->user?->update(['status' => 'suspended']);
+        } elseif ($driver->status === DriverStatus::Approved && $driver->user?->status === 'suspended') {
+            $driver->user->update(['status' => 'active']);
+        }
+
         Audit::record('driver.status_changed', $driver, $old, ['status' => $driver->status->value]);
 
         $driver->load(['user', 'documents' => fn ($query) => $query->where('is_current', 1)]);

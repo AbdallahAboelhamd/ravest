@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Modules\Orders\Models\Order;
 
 class UsersApiTest extends AdminTestCase
 {
@@ -87,5 +88,53 @@ class UsersApiTest extends AdminTestCase
 
         $this->actingAs($manager)->deleteJson("/api/v1/admin/users/{$manager->id}")->assertUnprocessable();
         $this->assertNotSoftDeleted(User::find($manager->id));
+    }
+
+    public function test_users_index_filters_by_status_role_and_search(): void
+    {
+        $viewer = $this->userWithPermission(UserRole::Admin, 'users.view');
+        $suspendedDriver = $this->userWithRole(UserRole::Driver);
+        $suspendedDriver->update(['status' => 'suspended']);
+        $this->userWithRole(UserRole::Customer);
+
+        $this->actingAs($viewer)->getJson('/api/v1/admin/users?status=suspended')
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $suspendedDriver->id);
+
+        $this->actingAs($viewer)->getJson('/api/v1/admin/users?role=driver')
+            ->assertOk()->assertJsonCount(1, 'data');
+
+        $this->actingAs($viewer)->getJson('/api/v1/admin/users?q='.urlencode($suspendedDriver->email))
+            ->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_permanent_delete_requires_suspended_and_no_business_history(): void
+    {
+        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
+        $target = $this->userWithRole(UserRole::Customer);
+
+        // Active account cannot be permanently deleted.
+        $this->actingAs($manager)->deleteJson("/api/v1/admin/users/{$target->id}?permanent=1")
+            ->assertUnprocessable();
+
+        $target->update(['status' => 'suspended']);
+        $this->actingAs($manager)->deleteJson("/api/v1/admin/users/{$target->id}?permanent=1")
+            ->assertNoContent();
+
+        $this->assertNull(User::withTrashed()->find($target->id));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.permanently_deleted', 'subject_id' => $target->id]);
+    }
+
+    public function test_permanent_delete_blocked_by_order_history(): void
+    {
+        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
+        $customer = $this->userWithRole(UserRole::Customer);
+        $customer->update(['status' => 'suspended']);
+        Order::factory()->create(['customer_id' => $customer->id]);
+
+        $this->actingAs($manager)->deleteJson("/api/v1/admin/users/{$customer->id}?permanent=1")
+            ->assertUnprocessable();
+
+        $this->assertNotNull(User::withTrashed()->find($customer->id));
     }
 }

@@ -73,6 +73,26 @@ class DriverAdminApiTest extends AdminTestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'driver.status_changed']);
     }
 
+    public function test_suspending_driver_freezes_user_account_and_reactivating_restores_it(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'drivers.manage');
+        $driver = Driver::factory()->create(['status' => DriverStatus::Approved]);
+        $driver->user->update(['status' => 'active']);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/drivers/{$driver->id}/status", ['status' => 'suspended'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'suspended');
+
+        $this->assertSame('suspended', $driver->user->fresh()->status);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/drivers/{$driver->id}/status", ['status' => 'approved'])
+            ->assertOk();
+
+        $this->assertSame('active', $driver->user->fresh()->status);
+    }
+
     public function test_admin_can_download_document_file(): void
     {
         Storage::fake('local');

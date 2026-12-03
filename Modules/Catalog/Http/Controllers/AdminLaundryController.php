@@ -2,6 +2,7 @@
 
 namespace Modules\Catalog\Http\Controllers;
 
+use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Catalog\Events\LaundryApproved;
@@ -40,5 +41,35 @@ class AdminLaundryController extends Controller
         LaundryRejected::dispatch((int) $laundry->getKey(), (int) $laundry->owner_id, $request->validated('reason'));
 
         return new LaundryResource($laundry->refresh());
+    }
+
+    /** Freeze: hide from customers + suspend owner and staff user accounts. */
+    public function suspend(DecideLaundryRequest $request, Laundry $laundry): LaundryResource
+    {
+        abort_unless($laundry->status === 'approved', 409, 'Only approved laundries can be suspended.');
+        $old = ['status' => $laundry->status];
+        $laundry->update(['status' => 'suspended', 'is_open' => false]);
+        $this->setUserStatus($laundry, 'suspended');
+        Audit::record('laundry.suspended', $laundry, $old, ['status' => 'suspended']);
+
+        return new LaundryResource($laundry->refresh());
+    }
+
+    /** Reactivate: back to approved + restore owner/staff accounts. */
+    public function reactivate(DecideLaundryRequest $request, Laundry $laundry): LaundryResource
+    {
+        abort_unless($laundry->status === 'suspended', 409, 'Only suspended laundries can be reactivated.');
+        $old = ['status' => $laundry->status];
+        $laundry->update(['status' => 'approved']);
+        $this->setUserStatus($laundry, 'active');
+        Audit::record('laundry.reactivated', $laundry, $old, ['status' => 'approved']);
+
+        return new LaundryResource($laundry->refresh());
+    }
+
+    private function setUserStatus(Laundry $laundry, string $status): void
+    {
+        $userIds = $laundry->staff()->pluck('user_id')->push($laundry->owner_id)->unique();
+        User::query()->whereIn('id', $userIds)->update(['status' => $status]);
     }
 }
