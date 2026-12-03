@@ -296,6 +296,13 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | GET | `/admin/orders/{order}` | `orders.view` | تفاصيل كاملة: items/extras، timeline، assignments+سائق، pickup/delivery (كاش+صور)، price adjustments، payments (مع `gateway_ref`)، settlement، complaints |
 | POST | `/admin/orders/{order}/cancel` | `orders.cancel` | `{reason}` إلزامي — إلغاء إداري من أي حالة غير نهائية → audit + استرداد الـ platform fee تلقائياً عبر listener |
 | POST | `/admin/orders/{order}/refund` | `orders.refund` | `{amount?, reason}` — `amount` اختياري = كامل المتبقي؛ `reason` من `RefundReason` — يرجّع 202 بعد queued job → audit |
+| GET | `/admin/payments` (+`/{payment}`) | `payments.view` | قائمة/عرض الدفعات — فلاتر `status`/`type`/`gateway`/`order_id`/`from`/`to`/`q` (بحث بـ `gateway_ref` أو رقم الطلب) — الـ resource يُرجع `gateway_ref` للأدمن |
+| GET | `/admin/webhook-events` | `payments.view` | سجل webhook events — فلتر `status`/`gateway` |
+| POST | `/admin/webhook-events/{event}/replay` | `webhooks.replay` | إعادة معالجة event `failed`/`pending` — يعيد parsing الـ payload المخزن ويطبّقه (بدون إعادة تحقق التوقيع — اتحقق عند الاستقبال) → 409 لو processed → audit |
+| GET | `/admin/support/tickets` (+`/{ticket}`) | `support.manage` | طابور تذاكر الدعم — فلاتر `status`/`category`/`priority`/`q`، مرتبة بالأولوية؛ العرض يشمل المحادثة كاملة + بيانات مقدم الطلب |
+| POST | `/admin/support/tickets/{ticket}/messages` | `support.manage` | `{message}` — رد الأدمن (`sender_type=admin`) → open تتحول in_progress → 409 لو closed |
+| POST | `/admin/support/tickets/{ticket}/resolve` | `support.manage` | تحوّل لـ resolved + `resolved_by` → audit |
+| POST | `/admin/support/tickets/{ticket}/close` | `support.manage` | تحوّل لـ closed (نهائي — لا ردود بعده) → audit |
 | GET | `/admin/drivers` (+`/{driver}`) | `drivers.view` | قائمة/عرض السائقين + مستنداتهم الحالية |
 | PATCH | `/admin/drivers/{driver}/status` | `drivers.manage` | `pending\|approved\|suspended\|rejected` → audit — `suspended` يجمّد حساب اليوزر كمان، و`approved` يرجّعه لو كان متجمد |
 | GET | `/admin/driver-documents/{document}/file` | `drivers.view` | تحميل ملف المستند (stream) |

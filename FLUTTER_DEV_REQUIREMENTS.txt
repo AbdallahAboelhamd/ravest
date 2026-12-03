@@ -228,12 +228,22 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 ├──────────────────────────┼────────────────────────────────────────┤
 │ إعادة تعيين سائق        │ POST /admin/orders/{order}/reassign    │
 ├──────────────────────────┼────────────────────────────────────────┤
+│ المدفوعات                │ GET /admin/payments?status=&type=&q=    │
+│                          │ GET /admin/payments/{id}               │
+│                          │ GET /admin/webhook-events?status=      │
+│                          │ POST /admin/webhook-events/{id}/replay │
+├──────────────────────────┼────────────────────────────────────────┤
 │ المدفوعات (payouts)      │ GET /admin/payouts                     │
 │                          │ POST /admin/payouts/{id}/mark-paid|    │
 │                          │   mark-failed                          │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ الشكاوى                  │ GET /admin/complaints                  │
 │                          │ PATCH /{id}/resolve|reject             │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تذاكر الدعم              │ GET /admin/support/tickets?status=&q=  │
+│                          │ GET /admin/support/tickets/{id}        │
+│                          │ POST /{id}/messages {message} → رد     │
+│                          │ POST /{id}/resolve | /close            │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ التقارير                 │ GET /admin/reports/daily               │
 │                          │ ?date= | ?from=&to= | ?scope=          │

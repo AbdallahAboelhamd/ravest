@@ -3,19 +3,11 @@
 namespace Modules\Billing\Http\Controllers;
 
 use App\Contracts\PaymentGateway;
-use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
-use Modules\Billing\Enums\PaymentStatus;
-use Modules\Billing\Enums\PaymentType;
-use Modules\Billing\Events\PaymentConfirmed;
-use Modules\Billing\Events\PaymentFailed;
-use Modules\Billing\Events\RefundIssued;
-use Modules\Billing\Models\Payment;
 use Modules\Billing\Models\PaymentWebhookEvent;
+use Modules\Billing\Services\PaymentWebhookProcessor;
 use Throwable;
 
 /**
@@ -28,6 +20,8 @@ use Throwable;
  */
 class PaymentWebhookController extends Controller
 {
+    public function __construct(private PaymentWebhookProcessor $processor) {}
+
     public function __invoke(Request $request, string $gateway): JsonResponse
     {
         $class = config("payments.gateways.$gateway");
@@ -68,9 +62,7 @@ class PaymentWebhookController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($event): void {
-                $this->apply($event->type, $event);
-            });
+            $this->processor->applyEvent($event);
 
             $webhook->update(['status' => 'processed', 'processed_at' => now()]);
         } catch (Throwable $e) {
@@ -83,84 +75,5 @@ class PaymentWebhookController extends Controller
         }
 
         return response()->json(['message' => 'Received.'], 200);
-    }
-
-    private function apply(string $type, object $event): void
-    {
-        $payment = $this->resolvePayment($event);
-
-        if ($payment === null) {
-            return;
-        }
-
-        // Idempotent at the payment level too: never re-apply a terminal state.
-        if ($payment->status !== PaymentStatus::Pending) {
-            return;
-        }
-
-        switch ($type) {
-            case 'charge.succeeded':
-                if ($payment->type !== PaymentType::Charge) {
-                    return;
-                }
-                $payment->update(['status' => PaymentStatus::Paid->value, 'paid_at' => now()]);
-                Event::dispatch(new PaymentConfirmed(
-                    $payment->id,
-                    (int) $payment->order_id,
-                    $payment->type->value,
-                    Money::of((string) $payment->amount),
-                ));
-                break;
-
-            case 'charge.failed':
-                if ($payment->type !== PaymentType::Charge) {
-                    return;
-                }
-                $payment->update([
-                    'status' => PaymentStatus::Failed->value,
-                    'failure_reason' => (string) ($event->payload['failure_reason'] ?? 'Gateway reported failure'),
-                ]);
-                Event::dispatch(new PaymentFailed(
-                    $payment->id,
-                    (int) $payment->order_id,
-                    $payment->type->value,
-                    (string) ($event->payload['failure_reason'] ?? 'Gateway reported failure'),
-                ));
-                break;
-
-            case 'refund.succeeded':
-                if ($payment->type !== PaymentType::Refund) {
-                    return;
-                }
-                $payment->update(['status' => PaymentStatus::Paid->value, 'refunded_at' => now()]);
-
-                $parent = $payment->parent()->first();
-                if ($parent !== null && $parent->status === PaymentStatus::Paid) {
-                    $parent->update([
-                        'refunded_amount' => Money::of((string) ($parent->refunded_amount ?? '0'))
-                            ->add(Money::of((string) $payment->amount))
-                            ->toString(),
-                        'refunded_at' => now(),
-                    ]);
-                }
-
-                Event::dispatch(new RefundIssued(
-                    $payment->id,
-                    (int) $payment->order_id,
-                    Money::of((string) $payment->amount),
-                ));
-                break;
-        }
-    }
-
-    private function resolvePayment(object $event): ?Payment
-    {
-        if ($event->paymentId !== null) {
-            return Payment::query()->lockForUpdate()->find($event->paymentId);
-        }
-
-        $ref = (string) ($event->payload['gateway_ref'] ?? '');
-
-        return $ref === '' ? null : Payment::query()->lockForUpdate()->where('gateway_ref', $ref)->first();
     }
 }

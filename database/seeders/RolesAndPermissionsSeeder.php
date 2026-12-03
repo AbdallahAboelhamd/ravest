@@ -24,6 +24,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'zones.manage',
         'commissions.view', 'commissions.edit',
         'payouts.view', 'payouts.mark_paid',
+        'payments.view', 'webhooks.replay',
         'complaints.view', 'complaints.manage',
         'support.manage',
         'settings.view', 'settings.edit',

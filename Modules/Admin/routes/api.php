@@ -6,9 +6,11 @@ use Modules\Admin\Http\Controllers\ComplaintAdminController;
 use Modules\Admin\Http\Controllers\ContentController;
 use Modules\Admin\Http\Controllers\DriverAdminController;
 use Modules\Admin\Http\Controllers\OrderAdminController;
+use Modules\Admin\Http\Controllers\PaymentAdminController;
 use Modules\Admin\Http\Controllers\PayoutAdminController;
 use Modules\Admin\Http\Controllers\ReportController;
 use Modules\Admin\Http\Controllers\SettingAdminController;
+use Modules\Admin\Http\Controllers\SupportTicketAdminController;
 use Modules\Admin\Http\Controllers\UserAdminController;
 
 // Public content (no auth): FAQs, current policy versions, public config.
@@ -72,6 +74,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::middleware('can:orders.refund')->post('admin/orders/{order}/refund', [OrderAdminController::class, 'refund'])
         ->name('admin.orders.refund');
 
+    // Payments + webhook events.
+    Route::middleware('can:payments.view')->group(function (): void {
+        Route::get('admin/payments', [PaymentAdminController::class, 'index'])->name('admin.payments.index');
+        Route::get('admin/payments/{payment}', [PaymentAdminController::class, 'show'])->name('admin.payments.show');
+        Route::get('admin/webhook-events', [PaymentAdminController::class, 'webhookEvents'])->name('admin.webhook-events.index');
+    });
+    Route::middleware('can:webhooks.replay')->post('admin/webhook-events/{webhookEvent}/replay',
+        [PaymentAdminController::class, 'replayWebhook'])->name('admin.webhook-events.replay');
+
     // Payouts.
     Route::middleware('can:payouts.view')->get('admin/payouts', [PayoutAdminController::class, 'index'])
         ->name('admin.payouts.index');
@@ -80,6 +91,20 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->name('admin.payouts.mark-paid');
         Route::post('admin/payouts/{payout}/mark-failed', [PayoutAdminController::class, 'markFailed'])
             ->name('admin.payouts.mark-failed');
+    });
+
+    // Support tickets queue.
+    Route::middleware('can:support.manage')->group(function (): void {
+        Route::get('admin/support/tickets', [SupportTicketAdminController::class, 'index'])
+            ->name('admin.support.tickets.index');
+        Route::get('admin/support/tickets/{ticket}', [SupportTicketAdminController::class, 'show'])
+            ->name('admin.support.tickets.show');
+        Route::post('admin/support/tickets/{ticket}/messages', [SupportTicketAdminController::class, 'reply'])
+            ->name('admin.support.tickets.reply');
+        Route::post('admin/support/tickets/{ticket}/resolve', [SupportTicketAdminController::class, 'resolve'])
+            ->name('admin.support.tickets.resolve');
+        Route::post('admin/support/tickets/{ticket}/close', [SupportTicketAdminController::class, 'close'])
+            ->name('admin.support.tickets.close');
     });
 
     // Complaints queue.
