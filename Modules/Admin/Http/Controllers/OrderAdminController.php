@@ -3,10 +3,12 @@
 namespace Modules\Admin\Http\Controllers;
 
 use App\Contracts\OrderStateMachine;
+use App\Enums\OrderStatus;
 use App\Enums\RefundReason;
 use App\Support\Actor;
 use App\Support\Audit;
 use App\Support\Money;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -19,6 +21,8 @@ use Modules\Billing\Models\OrderSettlement;
 use Modules\Billing\Models\Payment;
 use Modules\Billing\Services\PaymentService;
 use Modules\Engagement\Models\Complaint;
+use Modules\LaundryOps\Models\OrderPriceAdjustment;
+use Modules\Orders\Enums\PriceAdjustmentStatus;
 use Modules\Orders\Exceptions\OrderCancellationNotAllowed;
 use Modules\Orders\Models\Order;
 use RuntimeException;
@@ -50,6 +54,91 @@ class OrderAdminController extends Controller
             ->paginate(20);
 
         return AdminOrderResource::collection($orders);
+    }
+
+    /**
+     * Stuck-orders board: live orders past their expected milestone, each
+     * flagged with a machine reason. Thresholds live in settings.
+     */
+    public function stuck(): JsonResponse
+    {
+        $driverWait = Settings::int('orders.stuck_driver_wait_minutes', 15);
+        $readyWait = Settings::int('orders.stuck_ready_wait_minutes', 30);
+        $deliveryWait = Settings::int('orders.stuck_out_for_delivery_minutes', 120);
+        $paymentExpiry = Settings::int('payment.pending_expiry_minutes', 15);
+        $acceptTimeout = Settings::int('laundry.accept_timeout_minutes', 15);
+        $adjustmentHours = Settings::int('orders.stuck_adjustment_hours', 24);
+
+        $orders = Order::query()
+            ->with(['customer:id,name,email', 'laundry:id,name_ar,name_en'])
+            ->whereIn('status', [
+                OrderStatus::PendingPayment,
+                OrderStatus::AwaitingLaundryAccept,
+                OrderStatus::AwaitingPickupDriver,
+                OrderStatus::AwaitingDeliveryDriver,
+                OrderStatus::Washing,
+                OrderStatus::Ironing,
+                OrderStatus::Ready,
+                OrderStatus::OutForDelivery,
+            ])
+            ->get()
+            ->map(function (Order $order) use ($driverWait, $readyWait, $deliveryWait, $paymentExpiry, $acceptTimeout): ?array {
+                $changedAt = $order->status_changed_at ?? $order->created_at;
+                $ageMinutes = (int) $changedAt->diffInMinutes(now());
+
+                $reason = match ($order->status) {
+                    OrderStatus::PendingPayment => $ageMinutes > $paymentExpiry ? 'payment_expired_unswept' : null,
+                    OrderStatus::AwaitingLaundryAccept => $ageMinutes > $acceptTimeout ? 'laundry_accept_timeout_unswept' : null,
+                    OrderStatus::AwaitingPickupDriver, OrderStatus::AwaitingDeliveryDriver => $ageMinutes > $driverWait ? 'awaiting_driver_assignment' : null,
+                    OrderStatus::Washing, OrderStatus::Ironing => $order->estimated_ready_at !== null && $order->estimated_ready_at->isPast() ? 'washing_past_estimated_ready' : null,
+                    OrderStatus::Ready => $ageMinutes > $readyWait ? 'ready_awaiting_delivery_driver' : null,
+                    OrderStatus::OutForDelivery => $ageMinutes > $deliveryWait ? 'delivery_overdue' : null,
+                    default => null,
+                };
+
+                if ($reason === null) {
+                    return null;
+                }
+
+                return [
+                    'order_id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'status' => $order->status->value,
+                    'stuck_reason' => $reason,
+                    'minutes_in_status' => $ageMinutes,
+                    'customer' => $order->customer?->only(['id', 'name', 'email']),
+                    'laundry' => $order->laundry?->only(['id', 'name_ar', 'name_en']),
+                    'cash_amount_due' => $order->cash_amount_due,
+                    'total' => $order->total,
+                ];
+            })
+            ->filter()
+            ->values();
+
+        $pendingAdjustments = OrderPriceAdjustment::query()
+            ->where('status', PriceAdjustmentStatus::PendingCustomer)
+            ->where('created_at', '<', now()->subHours($adjustmentHours))
+            ->with('order:id,order_number,status,customer_id,laundry_id', 'order.customer:id,name,email', 'order.laundry:id,name_ar')
+            ->latest('id')
+            ->get()
+            ->map(fn ($adj) => [
+                'adjustment_id' => $adj->id,
+                'order_id' => $adj->order_id,
+                'order_number' => $adj->order?->order_number,
+                'old_total' => $adj->old_total,
+                'new_total' => $adj->new_total,
+                'reason' => $adj->reason,
+                'hours_pending' => (int) $adj->created_at->diffInHours(now()),
+                'customer' => $adj->order?->customer?->only(['id', 'name', 'email']),
+                'laundry' => $adj->order?->laundry?->only(['id', 'name_ar']),
+            ]);
+
+        return response()->json([
+            'data' => [
+                'orders' => $orders,
+                'pending_price_adjustments' => $pendingAdjustments,
+            ],
+        ]);
     }
 
     public function show(Order $order): AdminOrderResource

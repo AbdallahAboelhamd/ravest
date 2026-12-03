@@ -11,6 +11,7 @@ use Modules\Admin\Http\Controllers\PayoutAdminController;
 use Modules\Admin\Http\Controllers\ReportController;
 use Modules\Admin\Http\Controllers\SettingAdminController;
 use Modules\Admin\Http\Controllers\SupportTicketAdminController;
+use Modules\Admin\Http\Controllers\SystemHealthController;
 use Modules\Admin\Http\Controllers\UserAdminController;
 
 // Public content (no auth): FAQs, current policy versions, public config.
@@ -69,6 +70,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     // Orders monitoring + admin actions.
     Route::middleware('can:orders.view')->group(function (): void {
         Route::get('admin/orders', [OrderAdminController::class, 'index'])->name('admin.orders.index');
+        Route::get('admin/orders/stuck', [OrderAdminController::class, 'stuck'])->name('admin.orders.stuck');
         Route::get('admin/orders/{order}', [OrderAdminController::class, 'show'])->name('admin.orders.show');
     });
     Route::middleware('can:orders.cancel')->post('admin/orders/{order}/cancel', [OrderAdminController::class, 'cancel'])
@@ -117,6 +119,16 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->name('admin.complaints.resolve');
         Route::patch('admin/complaints/{complaint}/reject', [ComplaintAdminController::class, 'reject'])
             ->name('admin.complaints.reject');
+    });
+
+    // System health + failed jobs.
+    Route::middleware('can:system.health')->group(function (): void {
+        Route::get('admin/system/health', [SystemHealthController::class, 'show'])->name('admin.system.health');
+        Route::get('admin/system/failed-jobs', [SystemHealthController::class, 'failedJobs'])->name('admin.system.failed-jobs');
+        Route::post('admin/system/failed-jobs/{id}/retry', [SystemHealthController::class, 'retryFailedJob'])
+            ->name('admin.system.failed-jobs.retry');
+        Route::delete('admin/system/failed-jobs/{id}', [SystemHealthController::class, 'forgetFailedJob'])
+            ->name('admin.system.failed-jobs.forget');
     });
 
     // Reports (from daily_stats).

@@ -31,6 +31,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'settings.view', 'settings.edit',
         'reports.view',
         'audit.view',
+        'system.health',
     ];
 
     /**

@@ -3,6 +3,7 @@
 namespace Modules\Orders\Providers;
 
 use App\Contracts\OrderStateMachine;
+use App\Support\SettingsRegistry;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -32,6 +33,13 @@ class OrdersServiceProvider extends ServiceProvider
 
     public function boot(Schedule $schedule): void
     {
+        SettingsRegistry::register([
+            'orders.stuck_driver_wait_minutes' => ['type' => 'number', 'min' => 1, 'max' => 720, 'unit' => 'minutes'],
+            'orders.stuck_ready_wait_minutes' => ['type' => 'number', 'min' => 1, 'max' => 720, 'unit' => 'minutes'],
+            'orders.stuck_out_for_delivery_minutes' => ['type' => 'number', 'min' => 1, 'max' => 1440, 'unit' => 'minutes'],
+            'orders.stuck_adjustment_hours' => ['type' => 'number', 'min' => 1, 'max' => 168, 'unit' => 'hours'],
+        ], 'orders');
+
         Gate::policy(Order::class, OrderPolicy::class);
         Event::listen(PaymentConfirmed::class, PaymentConfirmedListener::class);
         Event::listen(PaymentFailed::class, PaymentFailedListener::class);

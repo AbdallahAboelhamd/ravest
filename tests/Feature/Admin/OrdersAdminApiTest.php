@@ -6,6 +6,8 @@ use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use Modules\Billing\Enums\PaymentType;
 use Modules\Billing\Models\Payment;
+use Modules\LaundryOps\Models\OrderPriceAdjustment;
+use Modules\Orders\Enums\PriceAdjustmentStatus;
 use Modules\Orders\Models\Order;
 
 class OrdersAdminApiTest extends AdminTestCase
@@ -147,6 +149,54 @@ class OrdersAdminApiTest extends AdminTestCase
         $this->actingAs($admin)->postJson("/api/v1/admin/orders/{$noPayment->id}/refund", [
             'reason' => 'other',
         ])->assertUnprocessable();
+    }
+
+    public function test_stuck_orders_board_flags_orders_past_thresholds(): void
+    {
+        $viewer = $this->userWithPermission(UserRole::Admin, 'orders.view');
+
+        // Stuck: awaiting pickup driver for 30 min (> 15 default).
+        $stuck = Order::factory()->create([
+            'status' => OrderStatus::AwaitingPickupDriver,
+            'status_changed_at' => now()->subMinutes(30),
+        ]);
+        // Not stuck: same status but fresh.
+        Order::factory()->create([
+            'status' => OrderStatus::AwaitingPickupDriver,
+            'status_changed_at' => now()->subMinutes(5),
+        ]);
+        // Stuck: washing past estimated_ready_at.
+        Order::factory()->create([
+            'status' => OrderStatus::Washing,
+            'estimated_ready_at' => now()->subHour(),
+        ]);
+        // Terminal states never appear.
+        Order::factory()->create(['status' => OrderStatus::Delivered]);
+
+        $this->actingAs($viewer)->getJson('/api/v1/admin/orders/stuck')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.orders');
+
+        $reasons = collect($this->actingAs($viewer)->getJson('/api/v1/admin/orders/stuck')->json('data.orders'))
+            ->pluck('stuck_reason');
+        $this->assertContains('awaiting_driver_assignment', $reasons);
+        $this->assertContains('washing_past_estimated_ready', $reasons);
+    }
+
+    public function test_stuck_board_lists_pending_price_adjustments(): void
+    {
+        $viewer = $this->userWithPermission(UserRole::Admin, 'orders.view');
+        $order = Order::factory()->create();
+        OrderPriceAdjustment::factory()->create([
+            'order_id' => $order->id,
+            'status' => PriceAdjustmentStatus::PendingCustomer,
+            'created_at' => now()->subHours(30),
+        ]);
+
+        $this->actingAs($viewer)->getJson('/api/v1/admin/orders/stuck')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.pending_price_adjustments')
+            ->assertJsonPath('data.pending_price_adjustments.0.order_number', $order->order_number);
     }
 
     public function test_refund_reason_must_be_valid(): void

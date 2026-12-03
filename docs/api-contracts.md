@@ -294,6 +294,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | PATCH | `/admin/complaints/{complaint}/reject` | `complaints.manage` | `{resolution}` — بدون حركة مال |
 | GET | `/admin/reports/daily` | `reports.view` | من daily_stats — `?date=` أو `?from=&to=`، `?scope=platform|laundry|zone|all` |
 | GET | `/admin/orders` | `orders.view` | قائمة الطلبات — فلاتر `status`/`payment_status`/`laundry_id`/`customer_id`/`from`/`to`/`q` (رقم الطلب أو اسم/إيميل العميل) |
+| GET | `/admin/orders/stuck` | `orders.view` | لوحة الطلبات العالقة — طلبات live عدّت مواعيدها (driver wait / ready / out-for-delivery / washing overdue / payment+accept unswept) + تعديلات أسعار `pending_customer` قديمة — كل عنصر بـ `stuck_reason` ومدة statuses — العتبات في settings `orders.stuck_*` |
 | GET | `/admin/orders/{order}` | `orders.view` | تفاصيل كاملة: items/extras، timeline، assignments+سائق، pickup/delivery (كاش+صور)، price adjustments، payments (مع `gateway_ref`)، settlement، complaints |
 | POST | `/admin/orders/{order}/cancel` | `orders.cancel` | `{reason}` إلزامي — إلغاء إداري من أي حالة غير نهائية → audit + استرداد الـ platform fee تلقائياً عبر listener |
 | POST | `/admin/orders/{order}/refund` | `orders.refund` | `{amount?, reason}` — `amount` اختياري = كامل المتبقي؛ `reason` من `RefundReason` — يرجّع 202 بعد queued job → audit |
@@ -304,6 +305,10 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | POST | `/admin/support/tickets/{ticket}/messages` | `support.manage` | `{message}` — رد الأدمن (`sender_type=admin`) → open تتحول in_progress → 409 لو closed |
 | POST | `/admin/support/tickets/{ticket}/resolve` | `support.manage` | تحوّل لـ resolved + `resolved_by` → audit |
 | POST | `/admin/support/tickets/{ticket}/close` | `support.manage` | تحوّل لـ closed (نهائي — لا ردود بعده) → audit |
+| GET | `/admin/system/health` | `system.health` | صحة النظام — heartbeat الـ cron (`system:heartbeat` كل دقيقة)، حجم الـ queue، عدد failed_jobs + تفصيل per-job، مساحة القرص — admin فقط |
+| GET | `/admin/system/failed-jobs` | `system.health` | قائمة failed jobs مع excerpt الـ exception (paginated) |
+| POST | `/admin/system/failed-jobs/{id}/retry` | `system.health` | إعادة job للـ queue عبر `queue:retry` (uuid داخلياً) → audit |
+| DELETE | `/admin/system/failed-jobs/{id}` | `system.health` | حذف سجل failed job → audit |
 | GET | `/admin/drivers` (+`/{driver}`) | `drivers.view` | قائمة/عرض السائقين + مستنداتهم الحالية |
 | PATCH | `/admin/drivers/{driver}/status` | `drivers.manage` | `pending\|approved\|suspended\|rejected` → audit — `suspended` يجمّد حساب اليوزر كمان، و`approved` يرجّعه لو كان متجمد |
 | GET | `/admin/driver-documents/{document}/file` | `drivers.view` | تحميل ملف المستند (stream) |

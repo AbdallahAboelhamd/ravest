@@ -222,6 +222,9 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 │                          │ PATCH /admin/drivers/{id}/status       │
 │                          │ → suspended يجمّد user.status كمان      │
 ├──────────────────────────┼────────────────────────────────────────┤
+│ الطلبات العالقة           │ GET /admin/orders/stuck → طلبات + سبب  │
+│                          │   + تعديلات أسعار معلقة              │
+├──────────────────────────┼────────────────────────────────────────┤
 │ مراقبة الطلبات         │ GET /admin/orders?status=&q=&from=&to=  │
 │                          │ GET /admin/orders/{id} → تفاصيل كاملة │
 │                          │ (timeline + payments + settlement)    │
@@ -250,6 +253,11 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 │                          │ POST /{id}/resolve | /close            │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ التقارير                 │ GET /admin/reports/daily               │
+├──────────────────────────┼────────────────────────────────────────┤
+│ صحة النظام               │ GET /admin/system/health → cron        │
+│                          │   heartbeat + queue + failed_jobs      │
+│                          │ GET /admin/system/failed-jobs          │
+│                          │ POST /{id}/retry | DELETE /{id}        │
 │                          │ ?date= | ?from=&to= | ?scope=          │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ الإعدادات                │ GET /admin/settings                    │
