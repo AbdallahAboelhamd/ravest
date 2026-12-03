@@ -58,22 +58,21 @@ class DriverAdminController extends Controller
         return new AdminDriverResource($driver);
     }
 
-    /** Live-map payload: every driver that has ever reported a position. */
+    /** Live-map payload: online drivers with no active job — i.e. dispatchable. */
     public function locations(): JsonResponse
     {
         $drivers = Driver::query()
+            ->where('availability', 'online')
             ->whereNotNull('last_lat')
             ->whereNotNull('last_lng')
-            ->with(['user:id,name,phone', 'assignments' => fn ($query) => $query
+            ->whereDoesntHave('assignments', fn ($query) => $query
                 ->where('is_active', 1)
                 ->whereIn('status', [
                     DriverAssignmentStatus::Assigned->value,
                     DriverAssignmentStatus::EnRoute->value,
                     DriverAssignmentStatus::Arrived->value,
-                ])
-                ->with('order:id,order_number')
-                ->latest('id')
-                ->limit(1)])
+                ]))
+            ->with('user:id,name,phone')
             ->orderByDesc('last_seen_at')
             ->get();
 
@@ -89,11 +88,6 @@ class DriverAdminController extends Controller
             'lng' => $driver->last_lng,
             'last_seen_at' => $driver->last_seen_at?->toIso8601String(),
             'stale' => $driver->last_seen_at === null || $driver->last_seen_at->lt(now()->subMinutes(10)),
-            'active_assignment' => $driver->assignments->first() === null ? null : [
-                'order_number' => $driver->assignments->first()->order?->order_number,
-                'leg' => $driver->assignments->first()->leg?->value,
-                'status' => $driver->assignments->first()->status?->value,
-            ],
         ])->all()]);
     }
 

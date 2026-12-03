@@ -120,6 +120,13 @@ class DriverAdminApiTest extends AdminTestCase
             'last_seen_at' => now(),
         ]);
         Driver::factory()->create(['last_lat' => null, 'last_lng' => null]);
+        // Online but busy — excluded from the dispatchable-drivers map.
+        DriverAssignment::factory()->create([
+            'driver_id' => Driver::factory()->create([
+                'availability' => 'online', 'last_lat' => '30.1', 'last_lng' => '31.1', 'last_seen_at' => now(),
+            ])->id,
+            'leg' => 'pickup', 'status' => 'en_route', 'is_active' => 1,
+        ]);
 
         $response = $this->actingAs($admin)
             ->getJson('/api/v1/admin/drivers/locations')
