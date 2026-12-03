@@ -6,7 +6,10 @@ use App\Enums\UserRole;
 use Illuminate\Support\Facades\Storage;
 use Modules\Logistics\Enums\DriverStatus;
 use Modules\Logistics\Models\Driver;
+use Modules\Logistics\Models\DriverAssignment;
 use Modules\Logistics\Models\DriverDocument;
+use Modules\Logistics\Models\DriverJobOffer;
+use Modules\Orders\Models\Order;
 
 class DriverAdminApiTest extends AdminTestCase
 {
@@ -105,6 +108,71 @@ class DriverAdminApiTest extends AdminTestCase
 
         $response->assertOk();
         $this->assertSame('pdf-bytes', $response->streamedContent() ?? file_get_contents($response->baseResponse->getFile()->getPathname()));
+    }
+
+    public function test_admin_lists_driver_locations_for_live_map(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'drivers.view');
+        $driver = Driver::factory()->create([
+            'availability' => 'online',
+            'last_lat' => '30.0444',
+            'last_lng' => '31.2357',
+            'last_seen_at' => now(),
+        ]);
+        Driver::factory()->create(['last_lat' => null, 'last_lng' => null]);
+
+        $response = $this->actingAs($admin)
+            ->getJson('/api/v1/admin/drivers/locations')
+            ->assertOk();
+
+        $response->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $driver->id)
+            ->assertJsonPath('data.0.lat', '30.0444000')
+            ->assertJsonPath('data.0.stale', false);
+    }
+
+    public function test_admin_forces_driver_offline_with_reason_and_audit(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'drivers.manage');
+        $driver = Driver::factory()->create(['availability' => 'online']);
+
+        $this->actingAs($admin)
+            ->postJson("/api/v1/admin/drivers/{$driver->id}/force-offline")
+            ->assertUnprocessable();
+
+        $this->actingAs($admin)
+            ->postJson("/api/v1/admin/drivers/{$driver->id}/force-offline", ['reason' => 'Abusive behaviour'])
+            ->assertOk()
+            ->assertJsonPath('data.availability', 'offline');
+
+        $this->assertSame('offline', $driver->fresh()->availability);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'driver.forced_offline']);
+    }
+
+    public function test_admin_views_driver_performance_report(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'drivers.view');
+        $driver = Driver::factory()->create(['rating_avg' => '4.50', 'rating_count' => 10]);
+        $order = Order::factory()->create(['estimated_ready_at' => now()->addHour()]);
+
+        DriverJobOffer::factory()->create(['driver_id' => $driver->id, 'order_id' => $order->id, 'status' => 'accepted']);
+        DriverJobOffer::factory()->create(['driver_id' => $driver->id, 'order_id' => Order::factory(), 'status' => 'accepted']);
+        DriverJobOffer::factory()->create(['driver_id' => $driver->id, 'order_id' => Order::factory(), 'status' => 'rejected']);
+        DriverAssignment::factory()->create([
+            'driver_id' => $driver->id, 'order_id' => $order->id,
+            'status' => 'completed', 'completed_at' => now(), 'trip_fee_snapshot' => '12.50',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->getJson("/api/v1/admin/drivers/{$driver->id}/performance?days=30")
+            ->assertOk();
+
+        $response->assertJsonPath('data.offers.total', 3)
+            ->assertJsonPath('data.offers.accepted', 2)
+            ->assertJsonPath('data.offers.acceptance_rate', 66.7)
+            ->assertJsonPath('data.assignments.completed', 1)
+            ->assertJsonPath('data.earnings.total_trip_fees', '12.50')
+            ->assertJsonPath('data.rating.avg', '4.50');
     }
 
     public function test_users_without_permission_are_forbidden(): void

@@ -50,7 +50,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     // Drivers + document review.
     Route::middleware('can:drivers.view')->group(function (): void {
         Route::get('admin/drivers', [DriverAdminController::class, 'index'])->name('admin.drivers.index');
+        Route::get('admin/drivers/locations', [DriverAdminController::class, 'locations'])
+            ->name('admin.drivers.locations');
         Route::get('admin/drivers/{driver}', [DriverAdminController::class, 'show'])->name('admin.drivers.show');
+        Route::get('admin/drivers/{driver}/performance', [DriverAdminController::class, 'performance'])
+            ->name('admin.drivers.performance');
         Route::get('admin/driver-documents/{document}/file', [DriverAdminController::class, 'documentFile'])
             ->name('admin.driver-documents.file');
     });
@@ -60,8 +64,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('admin/driver-documents/{document}/reject', [DriverAdminController::class, 'rejectDocument'])
             ->name('admin.driver-documents.reject');
     });
-    Route::middleware('can:drivers.manage')->patch('admin/drivers/{driver}/status', [DriverAdminController::class, 'updateStatus'])
-        ->name('admin.drivers.status');
+    Route::middleware('can:drivers.manage')->group(function (): void {
+        Route::patch('admin/drivers/{driver}/status', [DriverAdminController::class, 'updateStatus'])
+            ->name('admin.drivers.status');
+        Route::post('admin/drivers/{driver}/force-offline', [DriverAdminController::class, 'forceOffline'])
+            ->name('admin.drivers.force-offline');
+    });
 
     // Audit log viewer.
     Route::middleware('can:audit.view')->get('admin/audit-logs', [AuditLogController::class, 'index'])

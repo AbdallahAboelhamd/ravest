@@ -310,7 +310,10 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | POST | `/admin/system/failed-jobs/{id}/retry` | `system.health` | إعادة job للـ queue عبر `queue:retry` (uuid داخلياً) → audit |
 | DELETE | `/admin/system/failed-jobs/{id}` | `system.health` | حذف سجل failed job → audit |
 | GET | `/admin/drivers` (+`/{driver}`) | `drivers.view` | قائمة/عرض السائقين + مستنداتهم الحالية |
+| GET | `/admin/drivers/locations` | `drivers.view` | خريطة السائقين الحية — آخر `last_lat/lng` + `last_seen_at` + علم `stale` (>10 دقايق) + الـ assignment النشطة (رقم الطلب + الـ leg) |
+| GET | `/admin/drivers/{driver}/performance?days=N` | `drivers.view` | تقرير أداء — عروض (total/accepted/rejected/expired + acceptance_rate)، assignments (completed/cancelled)، on_time_delivery_rate، إجمالي الرسوم والمسافة، التقييم — N من 1 لـ 365 (default 30) |
 | PATCH | `/admin/drivers/{driver}/status` | `drivers.manage` | `pending\|approved\|suspended\|rejected` → audit — `suspended` يجمّد حساب اليوزر كمان، و`approved` يرجّعه لو كان متجمد |
+| POST | `/admin/drivers/{driver}/force-offline` | `drivers.manage` | `{reason}` إلزامي → `availability=offline` (الوظايف النشطة مش بتتأثر) → audit |
 | GET | `/admin/driver-documents/{document}/file` | `drivers.view` | تحميل ملف المستند (stream) |
 | POST | `/admin/driver-documents/{document}/approve` | `drivers.approve` | اعتماد مستند pending → audit (409 لو مش pending) |
 | POST | `/admin/driver-documents/{document}/reject` | `drivers.approve` | `{reason}` إلزامي → audit |
