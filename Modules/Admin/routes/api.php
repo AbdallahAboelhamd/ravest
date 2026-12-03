@@ -5,6 +5,7 @@ use Modules\Admin\Http\Controllers\AdminNoteController;
 use Modules\Admin\Http\Controllers\AuditLogController;
 use Modules\Admin\Http\Controllers\ComplaintAdminController;
 use Modules\Admin\Http\Controllers\ContentController;
+use Modules\Admin\Http\Controllers\DataRequestController;
 use Modules\Admin\Http\Controllers\DriverAdminController;
 use Modules\Admin\Http\Controllers\OrderAdminController;
 use Modules\Admin\Http\Controllers\PaymentAdminController;
@@ -145,6 +146,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('admin/users/{user}/notes', [AdminNoteController::class, 'userStore'])->name('admin.users.notes.store');
     });
     Route::delete('admin/admin-notes/{note}', [AdminNoteController::class, 'destroy'])->name('admin.notes.destroy');
+
+    // GDPR data requests (export / delete→anonymize).
+    Route::middleware('can:data_requests.manage')->group(function (): void {
+        Route::get('admin/data-requests', [DataRequestController::class, 'index'])->name('admin.data-requests.index');
+        Route::post('admin/data-requests', [DataRequestController::class, 'store'])->name('admin.data-requests.store');
+        Route::post('admin/data-requests/{dataRequest}/complete', [DataRequestController::class, 'complete'])
+            ->name('admin.data-requests.complete');
+        Route::post('admin/data-requests/{dataRequest}/reject', [DataRequestController::class, 'reject'])
+            ->name('admin.data-requests.reject');
+        Route::get('admin/data-requests/{dataRequest}/download', [DataRequestController::class, 'download'])
+            ->name('admin.data-requests.download');
+    });
 
     // Complaints queue.
     Route::middleware('can:complaints.view')->get('admin/complaints', [ComplaintAdminController::class, 'index'])

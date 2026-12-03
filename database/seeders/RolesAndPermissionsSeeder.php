@@ -33,6 +33,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'audit.view',
         'system.health',
         'content.manage',
+        'data_requests.manage',
     ];
 
     /**
