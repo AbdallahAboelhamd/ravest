@@ -108,6 +108,8 @@ DRIVER APP:
 │ الشاشة                   │ الـ endpoints                          │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ تسجيل/دخول              │ نفس auth endpoints (role=driver)       │
+│ + Onboarding             │ POST /driver/onboard {vehicle_type,    │
+│ (بعد التسجيل)            │   plate_number?} → status=pending      │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ رفع المستندات            │ GET/POST /driver/documents             │
 │ (هوية/رخصة/تأمين/سيارة)  │ DELETE /driver/documents/{id}          │
@@ -161,6 +163,11 @@ DRIVER APP:
 LAUNDRY PANEL (role=laundry — owner + staff):
 ┌──────────────────────────┬────────────────────────────────────────┐
 │ الشاشة                   │ الـ endpoints                          │
+├──────────────────────────┼────────────────────────────────────────┤
+│ تسجيل + Onboarding       │ POST /auth/register (role=laundry)     │
+│ (بيانات المغسلة)          │ POST /laundry/onboard {name_ar,name_en,│
+│                          │   phone?,email?,address_line,lat,lng,  │
+│                          │   working_hours?} → status=pending     │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ البروفايل                │ GET/PATCH /laundry/profile             │
 │ (بيانات المغسلة)          │                                        │
@@ -248,6 +255,12 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
   → مفيش otp/verify endpoint — الكود بيتبعت جوه register أو reset
 - POST /auth/register {name,email,password,password_confirmation,otp_code,role,locale?,phone?}
   → role إلزامي: customer | driver | laundry (admin مرفوض)
+  → driver/laundry: بعد التسجيل لازم onboarding عشان يتعمل البروفايل:
+    POST /driver/onboard {vehicle_type: motorcycle|car|van, plate_number?}
+      → ينشئ drivers record بـ status=pending → الأدمن يعتمد
+    POST /laundry/onboard {name_ar,name_en,phone?,email?,address_line,lat,lng,working_hours?}
+      → ينشئ laundries record بـ status=pending, owner_id=user → الأدمن يعتمد
+    (الاتنين 409 لو البروفايل موجود — onboard مرة واحدة بس)
 - POST /auth/login {email,password} → {user{roles}, token}
 - POST /auth/logout | GET /auth/me | PATCH /auth/me
 - POST /auth/password/forgot {email} → يبعت OTP على الإيميل

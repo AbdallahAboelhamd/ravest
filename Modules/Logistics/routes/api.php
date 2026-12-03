@@ -5,6 +5,7 @@ use Modules\Logistics\Http\Controllers\DriverController;
 use Modules\Logistics\Http\Controllers\DriverDocumentController;
 
 Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
+    Route::post('driver/onboard', [DriverController::class, 'onboard'])->name('driver.onboard');
     Route::get('driver/jobs', [DriverController::class, 'jobs'])->name('driver.jobs.index');
     Route::get('driver/assignments', [DriverController::class, 'assignments'])->name('driver.assignments.index');
     Route::get('driver/stats', [DriverController::class, 'stats'])->name('driver.stats');

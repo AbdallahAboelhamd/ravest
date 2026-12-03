@@ -12,6 +12,7 @@ use Modules\Logistics\Http\Requests\DriverDeliveryRequest;
 use Modules\Logistics\Http\Requests\DriverJobsIndexRequest;
 use Modules\Logistics\Http\Requests\DriverLocationRequest;
 use Modules\Logistics\Http\Requests\DriverOfferDecisionRequest;
+use Modules\Logistics\Http\Requests\DriverOnboardRequest;
 use Modules\Logistics\Http\Requests\DriverPickupHandoverRequest;
 use Modules\Logistics\Http\Requests\DriverPickupRequest;
 use Modules\Logistics\Http\Requests\UpdateDriverAvailabilityRequest;
@@ -77,6 +78,27 @@ class DriverController extends Controller
             'total_earnings' => number_format((float) (clone $assignments)
                 ->where('status', DriverAssignmentStatus::Completed->value)
                 ->sum('trip_fee_snapshot'), 2, '.', ''),
+        ]];
+    }
+
+    public function onboard(DriverOnboardRequest $request): array
+    {
+        $user = $request->user();
+        abort_if(Driver::query()->where('user_id', $user->id)->exists(), 409, 'Driver profile already exists.');
+
+        $driver = Driver::query()->create([
+            'user_id' => $user->id,
+            'vehicle_type' => $request->validated('vehicle_type'),
+            'plate_number' => $request->validated('plate_number'),
+            'status' => 'pending',
+            'availability' => 'offline',
+        ]);
+
+        return ['data' => [
+            'id' => $driver->id,
+            'status' => $driver->status->value,
+            'vehicle_type' => $driver->vehicle_type->value,
+            'plate_number' => $driver->plate_number,
         ]];
     }
 

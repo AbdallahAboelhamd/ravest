@@ -64,6 +64,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('customer/favorites', [FavoriteLaundryController::class, 'store'])->name('customer.favorites.store');
     Route::delete('customer/favorites/{laundry}', [FavoriteLaundryController::class, 'destroy'])->name('customer.favorites.destroy');
 
+    Route::post('laundry/onboard', [LaundryProfileController::class, 'onboard'])->name('laundry.onboard');
     Route::get('laundry/profile', [LaundryProfileController::class, 'show'])->name('laundry.profile.show');
     Route::patch('laundry/profile', [LaundryProfileController::class, 'update'])->name('laundry.profile.update');
 

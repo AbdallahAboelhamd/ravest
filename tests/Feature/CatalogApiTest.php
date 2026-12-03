@@ -141,6 +141,45 @@ class CatalogApiTest extends TestCase
         Event::assertDispatched(LaundryApproved::class, fn (LaundryApproved $event): bool => $event->laundryId === $laundry->id);
     }
 
+    public function test_laundry_owner_onboards_with_pending_status_and_unique_slug(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+
+        $this->actingAs($owner)
+            ->postJson('/api/v1/laundry/onboard', [
+                'name_ar' => 'مغسلة النور',
+                'name_en' => 'Al Noor Laundry',
+                'phone' => '0500000000',
+                'address_line' => 'Prince Sultan Rd',
+                'lat' => '27.5000000',
+                'lng' => '41.5000000',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.is_open', false)
+            ->assertJsonPath('data.slug', 'al-noor-laundry');
+
+        $this->assertDatabaseHas('laundries', [
+            'owner_id' => $owner->id, 'name_en' => 'Al Noor Laundry', 'status' => 'pending',
+        ]);
+
+        // Second onboard for the same owner is rejected.
+        $this->actingAs($owner)
+            ->postJson('/api/v1/laundry/onboard', [
+                'name_ar' => 'مغسلة تانية', 'name_en' => 'Second Laundry',
+                'address_line' => 'Road', 'lat' => '27.5', 'lng' => '41.5',
+            ])
+            ->assertConflict();
+
+        // Customers cannot onboard a laundry.
+        $customer = $this->userWithRole(UserRole::Customer);
+        $this->actingAs($customer)
+            ->postJson('/api/v1/laundry/onboard', [
+                'name_ar' => 'x', 'name_en' => 'x', 'address_line' => 'x', 'lat' => 1, 'lng' => 1,
+            ])
+            ->assertForbidden();
+    }
+
     private function userWithRole(UserRole $role): User
     {
         $user = User::factory()->create();

@@ -103,4 +103,35 @@ class DriverDocumentApiTest extends OrderTestCase
             ->deleteJson("/api/v1/driver/documents/{$document->id}")
             ->assertConflict();
     }
+
+    public function test_driver_onboards_with_pending_status(): void
+    {
+        $user = $this->userWithRole(UserRole::Driver);
+
+        $this->actingAs($user)
+            ->postJson('/api/v1/driver/onboard', ['vehicle_type' => 'car', 'plate_number' => 'ABC-1234'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.vehicle_type', 'car');
+
+        $this->assertDatabaseHas('drivers', [
+            'user_id' => $user->id, 'vehicle_type' => 'car', 'status' => 'pending', 'availability' => 'offline',
+        ]);
+    }
+
+    public function test_driver_onboard_is_idempotent_guarded_and_role_scoped(): void
+    {
+        $user = $this->userWithRole(UserRole::Driver);
+        Driver::factory()->create(['user_id' => $user->id]);
+
+        $this->actingAs($user)
+            ->postJson('/api/v1/driver/onboard', ['vehicle_type' => 'van'])
+            ->assertConflict();
+        $this->assertSame(1, Driver::query()->where('user_id', $user->id)->count());
+
+        $customer = $this->userWithRole(UserRole::Customer);
+        $this->actingAs($customer)
+            ->postJson('/api/v1/driver/onboard', ['vehicle_type' => 'car'])
+            ->assertForbidden();
+    }
 }

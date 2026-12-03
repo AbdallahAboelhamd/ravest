@@ -87,6 +87,7 @@ Rate limit: 3 محاولات / 15 دقيقة لكل email+IP.
 
 | Method | Endpoint | الوظيفة |
 |---|---|---|
+| POST | `/laundry/onboard` | تسجيل مغسلة جديدة — `{name_ar,name_en,phone?,email?,address_line,lat,lng,working_hours?}` → `laundries` بـ `status=pending` (مرة واحدة — 409 للتكرار) → الأدمن يعتمد عبر `/admin/laundries/{id}/approve` |
 | GET/PATCH | `/laundry/profile` | بيانات المغسلة + `is_open` toggle |
 | CRUD | `/laundry/services` | خدمات المغسلة |
 | CRUD | `/laundry/services/{service}/prices` | مصفوفة الأسعار (service × garment_type) |
@@ -257,6 +258,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | POST | `/driver/assignments/{assignment}/pickup` | {pickup_code, cash_collected} — كود العميل + كاش مستلم |
 | POST | `/driver/assignments/{assignment}/handover` | تسليم الكاش للمغسلة |
 | POST | `/driver/assignments/{assignment}/deliver` | تأكيد التسليم |
+| POST | `/driver/onboard` | تسجيل سائق — `{vehicle_type (motorcycle\|car\|van), plate_number?}` → `drivers` بـ `status=pending` (مرة واحدة — 409) → الأدمن يعتمد عبر `/admin/drivers/{id}/status` |
 | GET | `/driver/documents` | مستندات السائق (paginated) |
 | POST | `/driver/documents` | رفع مستند — multipart: `type` (national_id\|license\|vehicle_registration\|insurance) + `file` (pdf/jpg/png ≤5MB) + `expires_at?` → `pending` |
 | DELETE | `/driver/documents/{document}` | حذف مستند `pending`/`rejected` بس (الملف يُحذف من التخزين) |
