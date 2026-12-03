@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Modules\Catalog\Http\Controllers\AdminCatalogController;
 use Modules\Catalog\Http\Controllers\AdminLaundryController;
 use Modules\Catalog\Http\Controllers\AdminServiceZoneController;
 use Modules\Catalog\Http\Controllers\CustomerCatalogController;
@@ -55,6 +56,7 @@ RateLimiter::for('catalog-public', function (Request $request): Limit {
 
 Route::middleware('throttle:catalog-public')->prefix('customer')->group(function (): void {
     Route::get('categories', [CustomerCatalogController::class, 'categories'])->name('customer.categories.index');
+    Route::get('garment-types', [CustomerCatalogController::class, 'garmentTypes'])->name('customer.garment-types.index');
     Route::get('laundries', [CustomerCatalogController::class, 'laundries'])->name('customer.laundries.index');
     Route::get('laundries/{laundry}', [CustomerCatalogController::class, 'show'])->name('customer.laundries.show');
 });
@@ -97,6 +99,19 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::patch('admin/laundries/{laundry}/reject', [AdminLaundryController::class, 'reject'])->name('admin.laundries.reject');
     Route::patch('admin/laundries/{laundry}/suspend', [AdminLaundryController::class, 'suspend'])->name('admin.laundries.suspend');
     Route::patch('admin/laundries/{laundry}/reactivate', [AdminLaundryController::class, 'reactivate'])->name('admin.laundries.reactivate');
+    Route::patch('admin/laundries/{laundry}/open', [AdminLaundryController::class, 'setOpen'])->name('admin.laundries.open');
+
+    // Shared catalog dictionaries — admin content management.
+    Route::middleware('can:content.manage')->group(function (): void {
+        Route::get('admin/catalog/categories', [AdminCatalogController::class, 'categories'])->name('admin.catalog.categories.index');
+        Route::post('admin/catalog/categories', [AdminCatalogController::class, 'storeCategory'])->name('admin.catalog.categories.store');
+        Route::patch('admin/catalog/categories/{category}', [AdminCatalogController::class, 'updateCategory'])->name('admin.catalog.categories.update');
+        Route::delete('admin/catalog/categories/{category}', [AdminCatalogController::class, 'destroyCategory'])->name('admin.catalog.categories.destroy');
+        Route::get('admin/catalog/garment-types', [AdminCatalogController::class, 'garmentTypes'])->name('admin.catalog.garment-types.index');
+        Route::post('admin/catalog/garment-types', [AdminCatalogController::class, 'storeGarmentType'])->name('admin.catalog.garment-types.store');
+        Route::patch('admin/catalog/garment-types/{garmentType}', [AdminCatalogController::class, 'updateGarmentType'])->name('admin.catalog.garment-types.update');
+        Route::delete('admin/catalog/garment-types/{garmentType}', [AdminCatalogController::class, 'destroyGarmentType'])->name('admin.catalog.garment-types.destroy');
+    });
 
     Route::apiResource('admin/zones', AdminServiceZoneController::class)
         ->parameters(['zones' => 'zone'])

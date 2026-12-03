@@ -7,6 +7,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Admin\Http\Requests\AdminSupportReplyRequest;
+use Modules\Admin\Http\Requests\ResolveSupportTicketRequest;
 use Modules\Admin\Http\Resources\AdminSupportTicketResource;
 use Modules\Engagement\Models\SupportTicket;
 use Modules\Engagement\Services\SupportTicketService;
@@ -62,16 +63,16 @@ class SupportTicketAdminController extends Controller
         return response()->json(['data' => ['message_id' => $message->id, 'status' => $ticket->fresh()->status->value]], 201);
     }
 
-    public function resolve(SupportTicket $ticket): AdminSupportTicketResource
+    public function resolve(ResolveSupportTicketRequest $request, SupportTicket $ticket): AdminSupportTicketResource
     {
         try {
-            $resolved = $this->tickets->resolve($ticket->id, (int) request()->user()->id);
+            $resolved = $this->tickets->resolve($ticket->id, (int) $request->user()->id);
         } catch (RuntimeException $e) {
             abort(409, $e->getMessage());
         }
 
         Audit::record('support_ticket.resolved', $ticket, ['status' => $ticket->status->value],
-            ['status' => $resolved->status->value]);
+            ['status' => $resolved->status->value, 'reason' => $request->validated('reason')]);
 
         return new AdminSupportTicketResource($resolved->load('user:id,name,email,phone'));
     }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
+use App\Models\User;
 use Modules\Billing\Enums\PaymentType;
 use Modules\Billing\Models\Payment;
 use Modules\LaundryOps\Models\OrderPriceAdjustment;
@@ -207,5 +208,75 @@ class OrdersAdminApiTest extends AdminTestCase
         $this->actingAs($admin)->postJson("/api/v1/admin/orders/{$order->id}/refund", [
             'reason' => 'because_i_said_so',
         ])->assertUnprocessable();
+    }
+
+    public function test_admin_can_force_transition_a_stuck_order_with_reason(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'orders.force_transition');
+        $order = Order::factory()->create(['status' => OrderStatus::Washing]);
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/orders/{$order->id}/transition", [
+            'to' => 'ready',
+        ])->assertUnprocessable();
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/orders/{$order->id}/transition", [
+            'to' => 'ready', 'reason' => 'Laundry finished but forgot to mark ready',
+        ])->assertOk()->assertJsonPath('data.status', 'ready');
+
+        $this->assertSame(OrderStatus::Ready, $order->fresh()->status);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $order->id, 'from_status' => 'washing', 'to_status' => 'ready',
+        ]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'order.force_transition', 'subject_id' => $order->id]);
+    }
+
+    public function test_force_transition_blocks_cancelled_target_and_same_status(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'orders.force_transition');
+        $order = Order::factory()->create(['status' => OrderStatus::Washing]);
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/orders/{$order->id}/transition", [
+            'to' => 'cancelled', 'reason' => 'test',
+        ])->assertUnprocessable();
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/orders/{$order->id}/transition", [
+            'to' => 'washing', 'reason' => 'test',
+        ])->assertUnprocessable();
+    }
+
+    public function test_admin_staff_cannot_force_transition(): void
+    {
+        // admin_staff has orders.view/cancel/reassign but NOT force_transition.
+        $staff = $this->userWithPermission(UserRole::AdminStaff, 'orders.view');
+        $order = Order::factory()->create(['status' => OrderStatus::Washing]);
+
+        $this->actingAs($staff)->postJson("/api/v1/admin/orders/{$order->id}/transition", [
+            'to' => 'ready', 'reason' => 'test',
+        ])->assertForbidden();
+    }
+
+    public function test_admin_notes_on_orders_and_users(): void
+    {
+        $viewer = $this->userWithPermission(UserRole::Admin, 'orders.view');
+        $order = Order::factory()->create();
+
+        $this->actingAs($viewer)->postJson("/api/v1/admin/orders/{$order->id}/notes", [
+            'body' => 'Customer called — wants update tomorrow',
+        ])->assertCreated()->assertJsonPath('data.body', 'Customer called — wants update tomorrow');
+
+        $this->actingAs($viewer)->getJson("/api/v1/admin/orders/{$order->id}/notes")
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.author.id', $viewer->id);
+
+        $this->assertDatabaseHas('admin_notes', ['notable_id' => $order->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'admin_note.created']);
+
+        // Users notes.
+        $user = $this->userWithPermission(UserRole::Admin, 'users.view');
+        $target = User::factory()->create();
+        $this->actingAs($user)->postJson("/api/v1/admin/users/{$target->id}/notes", ['body' => 'Verified ID manually'])
+            ->assertCreated();
+        $this->actingAs($user)->getJson("/api/v1/admin/users/{$target->id}/notes")
+            ->assertOk()->assertJsonCount(1, 'data');
     }
 }

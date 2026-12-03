@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Catalog\Http\Requests\BrowseLaundriesRequest;
 use Modules\Catalog\Http\Resources\CategoryResource;
+use Modules\Catalog\Http\Resources\GarmentTypeResource;
 use Modules\Catalog\Http\Resources\LaundryResource;
 use Modules\Catalog\Models\Category;
+use Modules\Catalog\Models\GarmentType;
 use Modules\Catalog\Models\Laundry;
 
 class CustomerCatalogController extends Controller
@@ -16,6 +18,11 @@ class CustomerCatalogController extends Controller
     public function categories(): AnonymousResourceCollection
     {
         return CategoryResource::collection(Category::query()->where('is_active', true)->orderBy('sort_order')->paginate(50));
+    }
+
+    public function garmentTypes(): AnonymousResourceCollection
+    {
+        return GarmentTypeResource::collection(GarmentType::query()->where('is_active', true)->orderBy('sort_order')->paginate(50));
     }
 
     public function laundries(BrowseLaundriesRequest $request): AnonymousResourceCollection

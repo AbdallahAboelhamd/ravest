@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Event;
 use Modules\Catalog\Database\Factories\LaundryFactory;
 use Modules\Catalog\Database\Factories\ServiceFactory;
 use Modules\Catalog\Events\LaundryApproved;
+use Modules\Catalog\Models\GarmentType;
 use Modules\Catalog\Models\LaundryStaff;
+use Modules\Catalog\Models\ServicePrice;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -213,6 +215,32 @@ class CatalogApiTest extends TestCase
         $this->assertSame('active', $staffUser->fresh()->status);
     }
 
+    public function test_admin_can_force_laundry_open_or_closed_without_freezing_accounts(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.manage');
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id, 'status' => 'approved', 'is_open' => true]);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/open", ['is_open' => false])
+            ->assertUnprocessable();
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/open", ['is_open' => false, 'reason' => 'Health inspection'])
+            ->assertOk()
+            ->assertJsonPath('data.is_open', false);
+
+        $this->assertFalse($laundry->fresh()->is_open);
+        $this->assertSame('approved', $laundry->fresh()->status);
+        $this->assertSame('active', $owner->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'laundry.open_changed', 'subject_id' => $laundry->id]);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/open", ['is_open' => true, 'reason' => 'Inspection passed'])
+            ->assertOk()
+            ->assertJsonPath('data.is_open', true);
+    }
+
     public function test_suspend_requires_approved_status(): void
     {
         $admin = $this->userWithPermission(UserRole::Admin, 'laundries.manage');
@@ -221,6 +249,52 @@ class CatalogApiTest extends TestCase
         $this->actingAs($admin)
             ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend", ['reason' => 'complaints'])
             ->assertConflict();
+    }
+
+    public function test_admin_can_crud_categories_and_garment_types(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'content.manage');
+
+        // Categories.
+        $this->actingAs($admin)->postJson('/api/v1/admin/catalog/categories', [
+            'name_ar' => 'ملابس',
+        ])->assertUnprocessable();
+
+        $created = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/categories', [
+            'name_ar' => 'ملابس', 'name_en' => 'Clothes', 'sort_order' => 1,
+        ])->assertCreated()->assertJsonPath('data.name_en', 'Clothes');
+        $categoryId = $created->json('data.id');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'catalog.category_created']);
+
+        $this->actingAs($admin)->patchJson("/api/v1/admin/catalog/categories/{$categoryId}", [
+            'is_active' => false,
+        ])->assertOk()->assertJsonPath('data.is_active', false);
+
+        // Public endpoint hides inactive categories.
+        $this->getJson('/api/v1/customer/categories')->assertOk()->assertJsonCount(0, 'data');
+
+        // Garment types.
+        $gt = $this->actingAs($admin)->postJson('/api/v1/admin/catalog/garment-types', [
+            'name_ar' => 'قميص', 'name_en' => 'Shirt',
+        ])->assertCreated();
+        $this->assertDatabaseHas('garment_types', ['name_en' => 'Shirt']);
+
+        $this->getJson('/api/v1/customer/garment-types')->assertOk()->assertJsonCount(1, 'data');
+
+        // Delete is blocked when the term is referenced.
+        $garment = GarmentType::where('name_en', 'Shirt')->firstOrFail();
+        ServicePrice::factory()->create(['garment_type_id' => $garment->id]);
+        $this->actingAs($admin)->deleteJson("/api/v1/admin/catalog/garment-types/{$garment->id}")
+            ->assertUnprocessable();
+    }
+
+    public function test_catalog_crud_requires_content_manage_permission(): void
+    {
+        $customer = $this->userWithRole(UserRole::Customer);
+
+        $this->actingAs($customer)->getJson('/api/v1/admin/catalog/categories')->assertForbidden();
+        $this->actingAs($customer)->postJson('/api/v1/admin/catalog/categories', ['name_ar' => 'x', 'name_en' => 'x'])
+            ->assertForbidden();
     }
 
     private function userWithRole(UserRole $role): User

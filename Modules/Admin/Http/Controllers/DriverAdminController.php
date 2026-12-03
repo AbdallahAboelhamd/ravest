@@ -51,7 +51,8 @@ class DriverAdminController extends Controller
             $driver->user->update(['status' => 'active']);
         }
 
-        Audit::record('driver.status_changed', $driver, $old, ['status' => $driver->status->value]);
+        Audit::record('driver.status_changed', $driver, $old,
+            ['status' => $driver->status->value, 'reason' => $request->validated('reason')]);
 
         $driver->load(['user', 'documents' => fn ($query) => $query->where('is_current', 1)]);
 

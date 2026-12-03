@@ -117,4 +117,48 @@ class PaymentsAdminApiTest extends AdminTestCase
         $this->actingAs($customer)->postJson("/api/v1/admin/webhook-events/{$event->id}/replay")
             ->assertForbidden();
     }
+
+    public function test_reconciliation_flags_stuck_and_inconsistent_payments(): void
+    {
+        $viewer = $this->userWithPermission(UserRole::Admin, 'payments.view');
+        $order = Order::factory()->create();
+
+        // Stuck: pending charge older than the expiry window.
+        Payment::factory()->create([
+            'order_id' => $order->id, 'user_id' => $order->customer_id,
+            'status' => PaymentStatus::Pending, 'created_at' => now()->subHour(),
+        ]);
+        // Fresh pending — not stuck.
+        Payment::factory()->create(['status' => PaymentStatus::Pending]);
+        // Inconsistent: paid but missing gateway_ref.
+        Payment::factory()->paid()->create([
+            'order_id' => $order->id, 'user_id' => $order->customer_id, 'gateway_ref' => null,
+        ]);
+        PaymentWebhookEvent::factory()->create(['status' => 'failed', 'gateway' => 'fake']);
+
+        $response = $this->actingAs($viewer)->getJson('/api/v1/admin/payments/reconciliation')->assertOk();
+
+        $response->assertJsonCount(1, 'data.stuck_pending_payments')
+            ->assertJsonCount(1, 'data.inconsistent_paid_payments')
+            ->assertJsonPath('data.webhook_events.failed', 1)
+            ->assertJsonCount(1, 'data.stuck_webhook_events');
+    }
+
+    public function test_payments_export_streams_csv_with_filters(): void
+    {
+        $viewer = $this->userWithPermission(UserRole::Admin, 'payments.view');
+        $order = Order::factory()->create();
+        Payment::factory()->paid()->create([
+            'order_id' => $order->id, 'user_id' => $order->customer_id, 'gateway_ref' => 'csv-ref-1',
+        ]);
+        Payment::factory()->create(['status' => PaymentStatus::Pending]);
+
+        $response = $this->actingAs($viewer)->get('/api/v1/admin/payments/export?status=paid');
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+        $content = $response->streamedContent();
+        $this->assertStringContainsString('csv-ref-1', $content);
+        $this->assertStringNotContainsString('pending', $content);
+    }
 }

@@ -17,6 +17,7 @@ class UpdateDriverStatusRequest extends FormRequest
     {
         return [
             'status' => ['required', 'string', Rule::enum(DriverStatus::class)],
+            'reason' => ['required_if:status,suspended,rejected', 'nullable', 'string', 'max:500'],
         ];
     }
 }

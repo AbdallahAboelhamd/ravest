@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Modules\Admin\Models\AdminNote;
 use Modules\Catalog\Models\Laundry;
 use Modules\Catalog\Models\Offer;
 use Modules\Catalog\Models\ServiceZone;
@@ -163,5 +165,10 @@ class Order extends Model
     public function laundryCycles(): HasMany
     {
         return $this->hasMany(LaundryCycle::class);
+    }
+
+    public function adminNotes(): MorphMany
+    {
+        return $this->morphMany(AdminNote::class, 'notable');
     }
 }

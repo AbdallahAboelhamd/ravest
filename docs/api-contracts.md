@@ -111,6 +111,7 @@ Common fields:
 | PATCH | `/admin/laundries/{laundry}/reject` | رفض (`reason` اختياري) |
 | PATCH | `/admin/laundries/{laundry}/suspend` | `laundries.manage` — إيقاف `approved→suspended` + إخفاء من العملاء + تجميد owner/الموظفين + `{reason}` إلزامي → audit |
 | PATCH | `/admin/laundries/{laundry}/reactivate` | `laundries.manage` — إعادة تفعيل `suspended→approved` + استرجاع الحسابات → audit |
+| PATCH | `/admin/laundries/{laundry}/open` | `laundries.manage` — `{is_open, reason}` إلزامي — فتح/قفل إجباري **بدون** تجميد الحسابات (الطلبات الجارية تكمل، الجديدة تتمنع) → audit |
 | CRUD | `/admin/zones` | مناطق التوصيل |
 | PATCH | `/admin/zones/{zone}/delivery-fees` | رسوم الاستلام/التوصيل |
 
@@ -279,7 +280,10 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 |---|---|---|---|
 | GET | `/admin/users` (+`/{user}`) | `users.view` | قائمة/عرض المستخدمين — فلاتر `?status=` `?role=` `?q=` (لصفحة الحسابات الموقوفة) |
 | PATCH | `/admin/users/{user}` | `users.manage` | تعديل name/phone/locale → audit |
-| PATCH | `/admin/users/{user}/status` | `users.suspend` | `active\|suspended` → audit — **suspended بيمنع الـ API فوراً** (middleware على كل request، مش عند login بس) |
+| PATCH | `/admin/users/{user}/status` | `users.suspend` | `active\|suspended` + `{reason}` إلزامي عند التعليق → audit — **suspended بيمنع الـ API فوراً** (middleware على كل request، مش عند login بس) |
+| PATCH | `/admin/users/{user}/email` | `users.manage` | `{email, reason}` إلزامي — تغيير الإيميل بعد تحقق يدوي + تعليم new email كمُفعّل → audit |
+| POST | `/admin/users/{user}/otp-unlock` | `users.manage` | `{reason}` إلزامي — إلغاء كل أكواد OTP المعلقة للإيميل → audit |
+| POST | `/admin/users/{user}/send-password-reset` | `users.manage` | `{reason}` إلزامي — يبعت OTP `reset_password` لإيميل المستخدم (الأدمن مش بيشوف الباسورد) → audit |
 | POST | `/admin/users/{user}/force-logout` | `users.force_logout` | `{reason}` إلزامي — إلغاء كل الـ tokens + حذف الأجهزة (بيوقف الإشعارات كمان) → audit — admin فقط |
 | DELETE | `/admin/users/{user}` | `users.manage` | soft-delete (لا يمكن حذف النفس) → audit |
 | DELETE | `/admin/users/{user}?permanent=1` | `users.manage` | **حذف نهائي** — للموقوفين بس وبدون سجل أعمال (orders/assignments/laundry) → audit |
@@ -287,6 +291,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | PATCH | `/admin/settings/{key}` | `settings.edit` | تعديل قيمة — الـ registry يفرض النوع والحدود → audit + cache invalidate. **`platform.fee` للـ super admin فقط (admin role)** |
 | GET | `/admin/audit-logs` | `audit.view` | عارض سجل التدقيق — فلاتر `action`/`subject_type`/`actor_user_id` |
 | GET | `/admin/payouts` | `payouts.view` | قائمة الدفعات — فلتر `status` |
+| GET | `/admin/payouts/export` | `payouts.view` | تصدير CSV للدفعات (فلتر `status`) — للتحويل البنكي الجماعي |
 | POST | `/admin/payouts/{payout}/mark-paid` | `payouts.mark_paid` | `{reference}` مطلوب — 409 لو مش pending/processing |
 | POST | `/admin/payouts/{payout}/mark-failed` | `payouts.mark_paid` | `{reason}` — يرجّع المبلغ للمحفظة |
 | GET | `/admin/complaints` | `complaints.view` | queue الشكاوى — فلتر `status` |
@@ -298,12 +303,18 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | GET | `/admin/orders/{order}` | `orders.view` | تفاصيل كاملة: items/extras، timeline، assignments+سائق، pickup/delivery (كاش+صور)، price adjustments، payments (مع `gateway_ref`)، settlement، complaints |
 | POST | `/admin/orders/{order}/cancel` | `orders.cancel` | `{reason}` إلزامي — إلغاء إداري من أي حالة غير نهائية → audit + استرداد الـ platform fee تلقائياً عبر listener |
 | POST | `/admin/orders/{order}/refund` | `orders.refund` | `{amount?, reason}` — `amount` اختياري = كامل المتبقي؛ `reason` من `RefundReason` — يرجّع 202 بعد queued job → audit |
+| POST | `/admin/orders/{order}/transition` | `orders.force_transition` | `{to, reason}` إلزامي — نقل حالة يدوي للطلبات العالقة (يتخطى جدول الانتقالات؛ مستثنى `pending_payment`/`created`/`cancelled` — الأخيرة عبر cancel) — **admin role فقط** (مش admin_staff) → audit + status_history |
+| GET/POST | `/admin/orders/{order}/notes` | `orders.view` | ملاحظات إدارية داخلية على الطلب (`{body}`) → audit |
+| GET/POST | `/admin/users/{user}/notes` | `users.view` | ملاحظات إدارية داخلية على المستخدم → audit |
+| DELETE | `/admin/admin-notes/{note}` | — | حذف ملاحظة — كاتبها بس → audit |
 | GET | `/admin/payments` (+`/{payment}`) | `payments.view` | قائمة/عرض الدفعات — فلاتر `status`/`type`/`gateway`/`order_id`/`from`/`to`/`q` (بحث بـ `gateway_ref` أو رقم الطلب) — الـ resource يُرجع `gateway_ref` للأدمن |
+| GET | `/admin/payments/reconciliation` | `payments.view` | تقرير مطابقة — `stuck_pending_payments` (pending فوق مهلة الانتهاء)، `inconsistent_paid_payments` (paid بدون paid_at/gateway_ref)، ملخص webhook events + العالقة/الفاشلة |
+| GET | `/admin/payments/export` | `payments.view` | تصدير CSV بنفس فلاتر القائمة |
 | GET | `/admin/webhook-events` | `payments.view` | سجل webhook events — فلتر `status`/`gateway` |
 | POST | `/admin/webhook-events/{event}/replay` | `webhooks.replay` | إعادة معالجة event `failed`/`pending` — يعيد parsing الـ payload المخزن ويطبّقه (بدون إعادة تحقق التوقيع — اتحقق عند الاستقبال) → 409 لو processed → audit |
 | GET | `/admin/support/tickets` (+`/{ticket}`) | `support.manage` | طابور تذاكر الدعم — فلاتر `status`/`category`/`priority`/`q`، مرتبة بالأولوية؛ العرض يشمل المحادثة كاملة + بيانات مقدم الطلب |
 | POST | `/admin/support/tickets/{ticket}/messages` | `support.manage` | `{message}` — رد الأدمن (`sender_type=admin`) → open تتحول in_progress → 409 لو closed |
-| POST | `/admin/support/tickets/{ticket}/resolve` | `support.manage` | تحوّل لـ resolved + `resolved_by` → audit |
+| POST | `/admin/support/tickets/{ticket}/resolve` | `support.manage` | `{reason}` إلزامي — تحوّل لـ resolved + `resolved_by` → audit |
 | POST | `/admin/support/tickets/{ticket}/close` | `support.manage` | تحوّل لـ closed (نهائي — لا ردود بعده) → audit |
 | GET | `/admin/system/health` | `system.health` | صحة النظام — heartbeat الـ cron (`system:heartbeat` كل دقيقة)، حجم الـ queue، عدد failed_jobs + تفصيل per-job، مساحة القرص — admin فقط |
 | GET | `/admin/system/failed-jobs` | `system.health` | قائمة failed jobs مع excerpt الـ exception (paginated) |
@@ -312,11 +323,14 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | GET | `/admin/drivers` (+`/{driver}`) | `drivers.view` | قائمة/عرض السائقين + مستنداتهم الحالية |
 | GET | `/admin/drivers/locations` | `drivers.view` | خريطة السائقين القابلين للتعيين — `availability=online` + مفيش assignment نشط: آخر `last_lat/lng` + `last_seen_at` + علم `stale` (>10 دقايق) — الـ frontend يرسمها بـ Google Maps |
 | GET | `/admin/drivers/{driver}/performance?days=N` | `drivers.view` | تقرير أداء — عروض (total/accepted/rejected/expired + acceptance_rate)، assignments (completed/cancelled)، on_time_delivery_rate، إجمالي الرسوم والمسافة، التقييم — N من 1 لـ 365 (default 30) |
-| PATCH | `/admin/drivers/{driver}/status` | `drivers.manage` | `pending\|approved\|suspended\|rejected` → audit — `suspended` يجمّد حساب اليوزر كمان، و`approved` يرجّعه لو كان متجمد |
+| PATCH | `/admin/drivers/{driver}/status` | `drivers.manage` | `pending\|approved\|suspended\|rejected` + `{reason}` إلزامي عند suspend/reject → audit — `suspended` يجمّد حساب اليوزر كمان، و`approved` يرجّعه لو كان متجمد |
 | POST | `/admin/drivers/{driver}/force-offline` | `drivers.manage` | `{reason}` إلزامي → `availability=offline` (الوظايف النشطة مش بتتأثر) → audit |
 | GET | `/admin/driver-documents/{document}/file` | `drivers.view` | تحميل ملف المستند (stream) |
 | POST | `/admin/driver-documents/{document}/approve` | `drivers.approve` | اعتماد مستند pending → audit (409 لو مش pending) |
 | POST | `/admin/driver-documents/{document}/reject` | `drivers.approve` | `{reason}` إلزامي → audit |
+| GET/POST | `/admin/catalog/categories` + `/{category}` | `content.manage` | CRUD للأقسام — الحذف ممنوع لو فيه services (فعّل `is_active=false` بدلها) → audit |
+| GET/POST | `/admin/catalog/garment-types` + `/{garmentType}` | `content.manage` | CRUD لأنواع الملابس — الحذف ممنوع لو مستخدمة في أسعار/طلبات → audit |
+| GET | `/customer/garment-types` | عام | قائمة الأنواع النشطة (بجانب `/customer/categories`) |
 
 ### `GET /config` — عام (بدون auth)
 يرجّع إعدادات `is_public` فقط: `{ "data": { "platform.fee": 3, ... } }` — الإعدادات الداخلية (`driver.*`، `payout.*`) لا تُسرَّب أبداً.

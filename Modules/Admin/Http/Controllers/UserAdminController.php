@@ -2,17 +2,21 @@
 
 namespace Modules\Admin\Http\Controllers;
 
+use App\Models\OtpCode;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Modules\Admin\Http\Requests\AdminReasonRequest;
+use Modules\Admin\Http\Requests\ChangeUserEmailRequest;
 use Modules\Admin\Http\Requests\ForceLogoutRequest;
 use Modules\Admin\Http\Requests\UpdateUserRequest;
 use Modules\Admin\Http\Requests\UpdateUserStatusRequest;
 use Modules\Admin\Http\Resources\AdminUserResource;
 use Modules\Catalog\Models\Laundry;
+use Modules\Identity\Services\OtpService;
 use Modules\Logistics\Models\Driver;
 use Modules\Logistics\Models\DriverAssignment;
 use Modules\Logistics\Models\DriverDocument;
@@ -61,7 +65,8 @@ class UserAdminController extends Controller
         $user->status = $request->validated('status');
         $user->save();
 
-        Audit::record('user.status_changed', $user, $old, ['status' => $user->status]);
+        Audit::record('user.status_changed', $user, $old,
+            ['status' => $user->status, 'reason' => $request->validated('reason')]);
 
         return new AdminUserResource($user);
     }
@@ -89,6 +94,56 @@ class UserAdminController extends Controller
                 'removed_devices' => $old['devices'],
             ],
         ]);
+    }
+
+    /**
+     * OTP unlock: consume every outstanding code for the user's email so a
+     * fresh code can be requested — clears stuck/abused pending codes.
+     */
+    public function unlockOtp(AdminReasonRequest $request, User $user): JsonResponse
+    {
+        $consumed = OtpCode::where('email', $user->email)->whereNull('consumed_at')
+            ->update(['consumed_at' => now()]);
+
+        Audit::record('user.otp_unlocked', $user, null,
+            ['reason' => $request->validated('reason'), 'consumed_codes' => $consumed]);
+
+        return response()->json(['data' => ['consumed_codes' => $consumed]]);
+    }
+
+    /**
+     * Trigger a password-reset OTP to the user's own email — the admin never
+     * sees or sets the password; the user completes /auth/password/reset.
+     */
+    public function sendPasswordReset(AdminReasonRequest $request, User $user, OtpService $otp): JsonResponse
+    {
+        abort_unless($user->status === 'active', 422, 'Only active accounts can receive a password reset.');
+
+        $otp->send($user->email, 'reset_password', $request->ip());
+
+        Audit::record('user.password_reset_sent', $user, null,
+            ['reason' => $request->validated('reason')]);
+
+        return response()->json(['data' => ['message' => 'Password reset code sent to the user\'s email.']]);
+    }
+
+    /**
+     * Change a user's email after manual identity verification. Marks the new
+     * address verified (admin attested identity) and audits old → new.
+     */
+    public function changeEmail(ChangeUserEmailRequest $request, User $user): AdminUserResource
+    {
+        $old = ['email' => $user->email];
+        $email = strtolower($request->validated('email'));
+
+        $user->email = $email;
+        $user->email_verified_at = now();
+        $user->save();
+
+        Audit::record('user.email_changed', $user, $old,
+            ['email' => $email, 'reason' => $request->validated('reason')]);
+
+        return new AdminUserResource($user);
     }
 
     /** Soft-delete — the user keeps history (ratings, complaints, ledgers). */

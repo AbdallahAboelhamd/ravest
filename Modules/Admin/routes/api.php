@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Admin\Http\Controllers\AdminNoteController;
 use Modules\Admin\Http\Controllers\AuditLogController;
 use Modules\Admin\Http\Controllers\ComplaintAdminController;
 use Modules\Admin\Http\Controllers\ContentController;
@@ -39,6 +40,14 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->name('admin.users.status');
     Route::middleware('can:users.force_logout')->post('admin/users/{user}/force-logout', [UserAdminController::class, 'forceLogout'])
         ->name('admin.users.force-logout');
+    Route::middleware('can:users.manage')->group(function (): void {
+        Route::post('admin/users/{user}/otp-unlock', [UserAdminController::class, 'unlockOtp'])
+            ->name('admin.users.otp-unlock');
+        Route::post('admin/users/{user}/send-password-reset', [UserAdminController::class, 'sendPasswordReset'])
+            ->name('admin.users.send-password-reset');
+        Route::patch('admin/users/{user}/email', [UserAdminController::class, 'changeEmail'])
+            ->name('admin.users.change-email');
+    });
 
     // Settings: view for admin staff, edit for super admin only
     // (platform.fee drives the online platform-fee part of the cash model).
@@ -83,12 +92,17 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
     Route::middleware('can:orders.cancel')->post('admin/orders/{order}/cancel', [OrderAdminController::class, 'cancel'])
         ->name('admin.orders.cancel');
+    Route::middleware('can:orders.force_transition')->post('admin/orders/{order}/transition',
+        [OrderAdminController::class, 'forceTransition'])->name('admin.orders.transition');
     Route::middleware('can:orders.refund')->post('admin/orders/{order}/refund', [OrderAdminController::class, 'refund'])
         ->name('admin.orders.refund');
 
     // Payments + webhook events.
     Route::middleware('can:payments.view')->group(function (): void {
         Route::get('admin/payments', [PaymentAdminController::class, 'index'])->name('admin.payments.index');
+        Route::get('admin/payments/reconciliation', [PaymentAdminController::class, 'reconciliation'])
+            ->name('admin.payments.reconciliation');
+        Route::get('admin/payments/export', [PaymentAdminController::class, 'export'])->name('admin.payments.export');
         Route::get('admin/payments/{payment}', [PaymentAdminController::class, 'show'])->name('admin.payments.show');
         Route::get('admin/webhook-events', [PaymentAdminController::class, 'webhookEvents'])->name('admin.webhook-events.index');
     });
@@ -96,8 +110,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
         [PaymentAdminController::class, 'replayWebhook'])->name('admin.webhook-events.replay');
 
     // Payouts.
-    Route::middleware('can:payouts.view')->get('admin/payouts', [PayoutAdminController::class, 'index'])
-        ->name('admin.payouts.index');
+    Route::middleware('can:payouts.view')->group(function (): void {
+        Route::get('admin/payouts', [PayoutAdminController::class, 'index'])->name('admin.payouts.index');
+        Route::get('admin/payouts/export', [PayoutAdminController::class, 'export'])->name('admin.payouts.export');
+    });
     Route::middleware('can:payouts.mark_paid')->group(function (): void {
         Route::post('admin/payouts/{payout}/mark-paid', [PayoutAdminController::class, 'markPaid'])
             ->name('admin.payouts.mark-paid');
@@ -118,6 +134,17 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('admin/support/tickets/{ticket}/close', [SupportTicketAdminController::class, 'close'])
             ->name('admin.support.tickets.close');
     });
+
+    // Internal admin notes on orders and users.
+    Route::middleware('can:orders.view')->group(function (): void {
+        Route::get('admin/orders/{order}/notes', [AdminNoteController::class, 'orderIndex'])->name('admin.orders.notes.index');
+        Route::post('admin/orders/{order}/notes', [AdminNoteController::class, 'orderStore'])->name('admin.orders.notes.store');
+    });
+    Route::middleware('can:users.view')->group(function (): void {
+        Route::get('admin/users/{user}/notes', [AdminNoteController::class, 'userIndex'])->name('admin.users.notes.index');
+        Route::post('admin/users/{user}/notes', [AdminNoteController::class, 'userStore'])->name('admin.users.notes.store');
+    });
+    Route::delete('admin/admin-notes/{note}', [AdminNoteController::class, 'destroy'])->name('admin.notes.destroy');
 
     // Complaints queue.
     Route::middleware('can:complaints.view')->get('admin/complaints', [ComplaintAdminController::class, 'index'])

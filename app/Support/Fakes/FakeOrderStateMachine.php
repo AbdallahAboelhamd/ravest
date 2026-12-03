@@ -25,4 +25,9 @@ class FakeOrderStateMachine implements OrderStateMachine
     {
         $this->pending('Agent Codex (Orders)');
     }
+
+    public function forceTransition(int $orderId, OrderStatus $to, Actor $actor, string $reason): Order
+    {
+        $this->pending('Agent Codex (Orders)');
+    }
 }

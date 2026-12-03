@@ -3,7 +3,11 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
+use App\Models\OtpCode;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Modules\Identity\Mail\OtpCodeMail;
 use Modules\Orders\Models\Order;
 
 class UsersApiTest extends AdminTestCase
@@ -54,6 +58,10 @@ class UsersApiTest extends AdminTestCase
 
         $this->actingAs($suspender)
             ->patchJson("/api/v1/admin/users/{$target->id}/status", ['status' => 'suspended'])
+            ->assertUnprocessable();
+
+        $this->actingAs($suspender)
+            ->patchJson("/api/v1/admin/users/{$target->id}/status", ['status' => 'suspended', 'reason' => 'Fraud report'])
             ->assertOk()
             ->assertJsonPath('data.status', 'suspended');
 
@@ -136,5 +144,63 @@ class UsersApiTest extends AdminTestCase
             ->assertUnprocessable();
 
         $this->assertNotNull(User::withTrashed()->find($customer->id));
+    }
+
+    public function test_otp_unlock_consumes_pending_codes_with_reason_and_audit(): void
+    {
+        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
+        $target = $this->userWithRole(UserRole::Customer);
+        OtpCode::create(['email' => $target->email, 'purpose' => 'login', 'code_hash' => Hash::make('111111'), 'expires_at' => now()->addMinutes(5), 'attempts' => 0]);
+        OtpCode::create(['email' => $target->email, 'purpose' => 'reset_password', 'code_hash' => Hash::make('222222'), 'expires_at' => now()->addMinutes(5), 'attempts' => 0]);
+
+        $this->actingAs($manager)->postJson("/api/v1/admin/users/{$target->id}/otp-unlock")
+            ->assertUnprocessable();
+
+        $this->actingAs($manager)->postJson("/api/v1/admin/users/{$target->id}/otp-unlock", ['reason' => 'User locked out'])
+            ->assertOk()->assertJsonPath('data.consumed_codes', 2);
+
+        $this->assertSame(0, OtpCode::where('email', $target->email)->whereNull('consumed_at')->count());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.otp_unlocked', 'subject_id' => $target->id]);
+    }
+
+    public function test_send_password_reset_emails_otp_without_exposing_password(): void
+    {
+        Mail::fake();
+        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
+        $target = $this->userWithRole(UserRole::Customer);
+
+        $this->actingAs($manager)->postJson("/api/v1/admin/users/{$target->id}/send-password-reset", ['reason' => 'Lost access'])
+            ->assertOk();
+
+        Mail::assertSent(OtpCodeMail::class, fn (OtpCodeMail $mail) => $mail->hasTo($target->email));
+        $this->assertDatabaseHas('otp_codes', ['email' => $target->email, 'purpose' => 'reset_password', 'consumed_at' => null]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.password_reset_sent', 'subject_id' => $target->id]);
+    }
+
+    public function test_change_email_updates_and_verifies_with_audit(): void
+    {
+        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
+        $target = $this->userWithRole(UserRole::Customer);
+        $target->update(['email_verified_at' => null]);
+
+        $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}/email", [
+            'email' => 'New@Example.com', 'reason' => 'User lost mailbox access',
+        ])->assertOk()->assertJsonPath('data.email', 'new@example.com');
+
+        $target->refresh();
+        $this->assertSame('new@example.com', $target->email);
+        $this->assertNotNull($target->email_verified_at);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'user.email_changed', 'subject_id' => $target->id]);
+    }
+
+    public function test_change_email_rejects_taken_address(): void
+    {
+        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
+        $target = $this->userWithRole(UserRole::Customer);
+        $other = $this->userWithRole(UserRole::Customer);
+
+        $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}/email", [
+            'email' => $other->email, 'reason' => 'test',
+        ])->assertUnprocessable();
     }
 }

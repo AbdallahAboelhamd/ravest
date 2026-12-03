@@ -3,8 +3,8 @@
 namespace App\Contracts;
 
 use App\Enums\OrderStatus;
-use Modules\Orders\Models\Order;
 use App\Support\Actor;
+use Modules\Orders\Models\Order;
 
 interface OrderStateMachine
 {
@@ -19,4 +19,11 @@ interface OrderStateMachine
 
     /** Cancel applying the cancellation rule for the actor. Emits OrderCancelled. */
     public function cancel(int $orderId, Actor $actor, string $reason): Order;
+
+    /**
+     * Super-admin override: move an order to any operational state regardless
+     * of the transition table. Restricted to the `admin` role (not
+     * admin_staff). Reason is mandatory and lands in the status history.
+     */
+    public function forceTransition(int $orderId, OrderStatus $to, Actor $actor, string $reason): Order;
 }

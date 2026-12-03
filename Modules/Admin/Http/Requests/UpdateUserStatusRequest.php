@@ -15,6 +15,7 @@ class UpdateUserStatusRequest extends FormRequest
     {
         return [
             'status' => ['required', 'in:active,suspended'],
+            'reason' => ['required_if:status,suspended', 'nullable', 'string', 'max:500'],
         ];
     }
 }

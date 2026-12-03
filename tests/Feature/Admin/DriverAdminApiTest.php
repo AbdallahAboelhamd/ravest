@@ -84,6 +84,10 @@ class DriverAdminApiTest extends AdminTestCase
 
         $this->actingAs($admin)
             ->patchJson("/api/v1/admin/drivers/{$driver->id}/status", ['status' => 'suspended'])
+            ->assertUnprocessable();
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/drivers/{$driver->id}/status", ['status' => 'suspended', 'reason' => 'Accident reports'])
             ->assertOk()
             ->assertJsonPath('data.status', 'suspended');
 

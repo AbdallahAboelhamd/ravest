@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Admin\Http\Requests\AdminCancelOrderRequest;
+use Modules\Admin\Http\Requests\AdminForceTransitionRequest;
 use Modules\Admin\Http\Requests\AdminRefundOrderRequest;
 use Modules\Admin\Http\Resources\AdminOrderResource;
 use Modules\Billing\Enums\PaymentStatus;
@@ -185,6 +186,28 @@ class OrderAdminController extends Controller
             ['status' => $cancelled->status->value, 'reason' => $request->validated('reason')]);
 
         return new AdminOrderResource($cancelled->load(['customer:id,name,email', 'laundry:id,name_ar,name_en']));
+    }
+
+    /**
+     * Super-admin manual transition for stuck orders — bypasses the
+     * transition table; `admin` role only (admin_staff excluded by both the
+     * permission and the service-level role check).
+     */
+    public function forceTransition(AdminForceTransitionRequest $request, Order $order): AdminOrderResource
+    {
+        $to = OrderStatus::from($request->validated('to'));
+
+        $updated = $this->stateMachine->forceTransition(
+            $order->id,
+            $to,
+            Actor::admin((int) $request->user()->id),
+            $request->validated('reason'),
+        );
+
+        Audit::record('order.force_transition', $order, ['status' => $order->status->value],
+            ['status' => $updated->status->value, 'reason' => $request->validated('reason')]);
+
+        return new AdminOrderResource($updated->load(['customer:id,name,email', 'laundry:id,name_ar,name_en']));
     }
 
     /**

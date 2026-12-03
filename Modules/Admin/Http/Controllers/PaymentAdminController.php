@@ -3,15 +3,18 @@
 namespace Modules\Admin\Http\Controllers;
 
 use App\Support\Audit;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Admin\Http\Resources\AdminPaymentResource;
 use Modules\Admin\Http\Resources\AdminWebhookEventResource;
+use Modules\Billing\Enums\PaymentStatus;
 use Modules\Billing\Models\Payment;
 use Modules\Billing\Models\PaymentWebhookEvent;
 use Modules\Billing\Services\PaymentWebhookProcessor;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PaymentAdminController extends Controller
 {
@@ -53,6 +56,81 @@ class PaymentAdminController extends Controller
         ]);
 
         return new AdminPaymentResource($payment);
+    }
+
+    /**
+     * Reconciliation report: internal payment state vs expectations —
+     * stuck pending charges, paid rows missing paid_at/gateway_ref, and
+     * webhook events that failed or never got processed.
+     */
+    public function reconciliation(): JsonResponse
+    {
+        $pendingExpiry = Settings::int('payment.pending_expiry_minutes', 15);
+
+        $stuckPending = Payment::query()
+            ->where('status', PaymentStatus::Pending->value)
+            ->where('created_at', '<', now()->subMinutes($pendingExpiry))
+            ->with('order:id,order_number')
+            ->latest('id')->limit(100)->get()
+            ->map(fn (Payment $p) => [
+                'id' => $p->id, 'order_number' => $p->order?->order_number,
+                'amount' => $p->amount, 'gateway' => $p->gateway,
+                'age_minutes' => (int) $p->created_at->diffInMinutes(now()),
+            ]);
+
+        $inconsistent = Payment::query()
+            ->where('status', PaymentStatus::Paid->value)
+            ->where(fn ($q) => $q->whereNull('paid_at')->orWhereNull('gateway_ref'))
+            ->with('order:id,order_number')
+            ->latest('id')->limit(100)->get()
+            ->map(fn (Payment $p) => [
+                'id' => $p->id, 'order_number' => $p->order?->order_number,
+                'amount' => $p->amount, 'gateway' => $p->gateway,
+                'missing' => collect(['paid_at', 'gateway_ref'])->filter(fn ($f) => $p->{$f} === null)->values()->all(),
+            ]);
+
+        $webhookSummary = PaymentWebhookEvent::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $stuckWebhooks = PaymentWebhookEvent::query()
+            ->where(fn ($q) => $q->where('status', 'failed')->orWhere(fn ($w) => $w->where('status', 'pending')->where('received_at', '<', now()->subHour())))
+            ->latest('id')->limit(50)->get(['id', 'gateway', 'event_id', 'status', 'received_at']);
+
+        return response()->json(['data' => [
+            'stuck_pending_payments' => $stuckPending,
+            'inconsistent_paid_payments' => $inconsistent,
+            'webhook_events' => $webhookSummary,
+            'stuck_webhook_events' => $stuckWebhooks,
+        ]]);
+    }
+
+    /** CSV export of payments honoring the same filters as the index. */
+    public function export(Request $request): StreamedResponse
+    {
+        $payments = Payment::query()
+            ->with('order:id,order_number')
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')->toString()))
+            ->when($request->filled('gateway'), fn ($q) => $q->where('gateway', $request->string('gateway')->toString()))
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->date('from')))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->date('to')))
+            ->orderBy('id')
+            ->cursor();
+
+        return response()->streamDownload(function () use ($payments): void {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['id', 'order_number', 'type', 'gateway', 'gateway_ref', 'amount', 'refunded_amount', 'currency', 'status', 'paid_at', 'created_at']);
+            foreach ($payments as $p) {
+                fputcsv($out, [
+                    $p->id, $p->order?->order_number, $p->type->value, $p->gateway, $p->gateway_ref,
+                    $p->amount, $p->refunded_amount, $p->currency, $p->status->value,
+                    $p->paid_at?->toDateTimeString(), $p->created_at?->toDateTimeString(),
+                ]);
+            }
+            fclose($out);
+        }, 'payments-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
     }
 
     /** Webhook event log — for spotting failed/unprocessed gateway callbacks. */

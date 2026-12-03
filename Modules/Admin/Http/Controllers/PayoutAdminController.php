@@ -12,6 +12,7 @@ use Modules\Billing\Http\Resources\PayoutResource;
 use Modules\Billing\Models\Payout;
 use Modules\Billing\Services\PayoutService;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PayoutAdminController extends Controller
 {
@@ -25,6 +26,28 @@ class PayoutAdminController extends Controller
                 ->orderByDesc('id')
                 ->paginate(30)
         );
+    }
+
+    /** CSV export of payouts (e.g. for a batch bank transfer) with status filter. */
+    public function export(Request $request): StreamedResponse
+    {
+        $payouts = Payout::query()
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
+            ->orderBy('id')
+            ->cursor();
+
+        return response()->streamDownload(function () use ($payouts): void {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['id', 'payee_type', 'payee_id', 'amount', 'currency', 'status', 'requested_at', 'processed_at', 'reference', 'failure_reason', 'batch_reference']);
+            foreach ($payouts as $p) {
+                fputcsv($out, [
+                    $p->id, $p->payee_type, $p->payee_id, $p->amount, $p->currency, $p->status->value,
+                    $p->requested_at?->toDateTimeString(), $p->processed_at?->toDateTimeString(),
+                    $p->reference, $p->failure_reason, $p->batch_reference,
+                ]);
+            }
+            fclose($out);
+        }, 'payouts-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
     }
 
     /**

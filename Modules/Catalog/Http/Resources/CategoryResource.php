@@ -15,6 +15,7 @@ class CategoryResource extends JsonResource
             'name_en' => $this->name_en,
             'icon' => $this->icon,
             'sort_order' => $this->sort_order,
+            'is_active' => $this->is_active,
         ];
     }
 }

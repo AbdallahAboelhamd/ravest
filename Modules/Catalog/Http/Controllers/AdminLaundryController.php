@@ -9,6 +9,7 @@ use Modules\Catalog\Events\LaundryApproved;
 use Modules\Catalog\Events\LaundryRejected;
 use Modules\Catalog\Http\Requests\DecideLaundryRequest;
 use Modules\Catalog\Http\Requests\ReactivateLaundryRequest;
+use Modules\Catalog\Http\Requests\SetLaundryOpenRequest;
 use Modules\Catalog\Http\Requests\SuspendLaundryRequest;
 use Modules\Catalog\Http\Resources\LaundryResource;
 use Modules\Catalog\Models\Laundry;
@@ -66,6 +67,21 @@ class AdminLaundryController extends Controller
         $laundry->update(['status' => 'approved']);
         $this->setUserStatus($laundry, 'active');
         Audit::record('laundry.reactivated', $laundry, $old, ['status' => 'approved']);
+
+        return new LaundryResource($laundry->refresh());
+    }
+
+    /**
+     * Force open/close: flips is_open only — status and staff accounts are
+     * untouched, so in-flight orders keep flowing while new ones are blocked.
+     */
+    public function setOpen(SetLaundryOpenRequest $request, Laundry $laundry): LaundryResource
+    {
+        abort_unless($laundry->status === 'approved', 409, 'Only approved laundries can be opened or closed.');
+        $old = ['is_open' => $laundry->is_open];
+        $laundry->update(['is_open' => $request->boolean('is_open')]);
+        Audit::record('laundry.open_changed', $laundry, $old,
+            ['is_open' => $laundry->is_open, 'reason' => $request->validated('reason')]);
 
         return new LaundryResource($laundry->refresh());
     }

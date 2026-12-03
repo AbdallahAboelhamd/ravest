@@ -18,7 +18,7 @@ class RolesAndPermissionsSeeder extends Seeder
      * subset; financial/destructive powers stay admin-only.
      */
     private const PERMISSIONS = [
-        'orders.view', 'orders.cancel', 'orders.reassign', 'orders.refund',
+        'orders.view', 'orders.cancel', 'orders.reassign', 'orders.refund', 'orders.force_transition',
         'laundries.view', 'laundries.approve', 'laundries.manage',
         'drivers.view', 'drivers.approve', 'drivers.manage',
         'users.view', 'users.manage', 'users.suspend', 'users.force_logout',
@@ -32,6 +32,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'reports.view',
         'audit.view',
         'system.health',
+        'content.manage',
     ];
 
     /**

@@ -64,6 +64,9 @@ class SupportTicketsAdminApiTest extends AdminTestCase
         $ticket = SupportTicket::factory()->create(['user_id' => User::factory(), 'status' => SupportTicketStatus::InProgress]);
 
         $this->actingAs($admin)->postJson("/api/v1/admin/support/tickets/{$ticket->id}/resolve")
+            ->assertUnprocessable();
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/support/tickets/{$ticket->id}/resolve", ['reason' => 'Issue fixed'])
             ->assertOk()->assertJsonPath('data.status', 'resolved');
 
         $this->actingAs($admin)->postJson("/api/v1/admin/support/tickets/{$ticket->id}/close")
