@@ -123,7 +123,7 @@ class OrderBroadcastTest extends OrderTestCase
         Event::fake([DriverLocationUpdated::class]);
 
         $user = $this->userWithRole(UserRole::Driver);
-        $driver = Driver::factory()->create(['user_id' => $user->id]);
+        $driver = Driver::factory()->create(['user_id' => $user->id, 'availability' => 'online']);
         $order = Order::factory()->create(['status' => OrderStatus::AwaitingPickupDriver]);
         DriverAssignment::factory()->create([
             'order_id' => $order->id,

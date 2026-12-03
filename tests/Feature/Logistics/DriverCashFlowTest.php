@@ -57,7 +57,7 @@ class DriverCashFlowTest extends OrderTestCase
         $this->assertTrue($pickup->code_locked_until->isFuture());
     }
 
-    public function test_driver_location_requires_active_assignment_and_is_throttled(): void
+    public function test_driver_location_requires_online_driver_and_is_throttled(): void
     {
         [$user] = $this->pickupAssignment();
         $operations = app(DriverOperationsService::class);
@@ -66,6 +66,27 @@ class DriverCashFlowTest extends OrderTestCase
         $this->assertSame('27.5000000', $location->lat);
         $this->expectException(ValidationException::class);
         $operations->ping($user->id, '27.5000001', '41.5000001');
+    }
+
+    public function test_online_driver_without_assignment_can_ping_for_admin_map(): void
+    {
+        $user = $this->userWithRole(UserRole::Driver);
+        $driver = Driver::factory()->create(['user_id' => $user->id, 'availability' => 'online']);
+        $operations = app(DriverOperationsService::class);
+
+        $location = $operations->ping($user->id, '30.0000000', '31.0000000');
+
+        $this->assertNull($location->driver_assignment_id);
+        $this->assertSame('30.0000000', $driver->fresh()->last_lat);
+    }
+
+    public function test_offline_driver_cannot_ping(): void
+    {
+        $user = $this->userWithRole(UserRole::Driver);
+        Driver::factory()->create(['user_id' => $user->id, 'availability' => 'offline']);
+
+        $this->expectException(ValidationException::class);
+        app(DriverOperationsService::class)->ping($user->id, '30.0000000', '31.0000000');
     }
 
     public function test_pickup_cash_is_split_between_driver_fees_and_laundry_share(): void
@@ -126,7 +147,7 @@ class DriverCashFlowTest extends OrderTestCase
     private function pickupAssignment(): array
     {
         $user = $this->userWithRole(UserRole::Driver);
-        $driver = Driver::factory()->create(['user_id' => $user->id]);
+        $driver = Driver::factory()->create(['user_id' => $user->id, 'availability' => 'online']);
         $order = Order::factory()->create(['status' => OrderStatus::AwaitingPickupDriver, 'cash_amount_due' => '57.50']);
         $order->pickup_code = '123456';
         $order->save();

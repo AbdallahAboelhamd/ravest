@@ -59,26 +59,30 @@ class DriverOperationsService
     {
         return DB::transaction(function () use ($userId, $lat, $lng): DriverLocation {
             $driver = Driver::query()->where('user_id', $userId)->lockForUpdate()->firstOrFail();
-            $assignment = $driver->assignments()->where('is_active', 1)->whereIn('status', [DriverAssignmentStatus::Assigned, DriverAssignmentStatus::EnRoute, DriverAssignmentStatus::Arrived])->latest('id')->first();
-            if ($assignment === null) {
-                throw ValidationException::withMessages(['location' => 'An active assignment is required to send location.']);
+            if ($driver->availability !== 'online') {
+                throw ValidationException::withMessages(['location' => 'Only online drivers can send location.']);
             }
+            $assignment = $driver->assignments()->where('is_active', 1)->whereIn('status', [DriverAssignmentStatus::Assigned, DriverAssignmentStatus::EnRoute, DriverAssignmentStatus::Arrived])->latest('id')->first();
             $latest = $driver->locations()->latest('recorded_at')->first();
             if ($latest !== null && $latest->recorded_at->gt(now()->subSeconds(30))) {
                 throw ValidationException::withMessages(['location' => 'Location updates are limited to one every 30 seconds.']);
             }
 
-            $location = $driver->locations()->create(['driver_assignment_id' => $assignment->id, 'lat' => $lat, 'lng' => $lng, 'recorded_at' => now()]);
+            $location = $driver->locations()->create(['driver_assignment_id' => $assignment?->id, 'lat' => $lat, 'lng' => $lng, 'recorded_at' => now()]);
             $driver->update(['last_lat' => $lat, 'last_lng' => $lng, 'last_seen_at' => now()]);
 
-            Event::dispatch(new DriverLocationUpdated(
-                orderId: $assignment->order_id,
-                leg: $assignment->leg->value,
-                driverId: $driver->id,
-                lat: $lat,
-                lng: $lng,
-                recordedAt: $location->recorded_at->toIso8601String(),
-            ));
+            // Broadcast only when the ping belongs to a job — idle drivers
+            // still feed the admin live map but have no order to broadcast on.
+            if ($assignment !== null) {
+                Event::dispatch(new DriverLocationUpdated(
+                    orderId: $assignment->order_id,
+                    leg: $assignment->leg->value,
+                    driverId: $driver->id,
+                    lat: $lat,
+                    lng: $lng,
+                    recordedAt: $location->recorded_at->toIso8601String(),
+                ));
+            }
 
             return $location;
         });
