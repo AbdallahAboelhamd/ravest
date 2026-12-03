@@ -8,6 +8,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Catalog\Events\LaundryApproved;
 use Modules\Catalog\Events\LaundryRejected;
 use Modules\Catalog\Http\Requests\DecideLaundryRequest;
+use Modules\Catalog\Http\Requests\ReactivateLaundryRequest;
+use Modules\Catalog\Http\Requests\SuspendLaundryRequest;
 use Modules\Catalog\Http\Resources\LaundryResource;
 use Modules\Catalog\Models\Laundry;
 
@@ -44,19 +46,20 @@ class AdminLaundryController extends Controller
     }
 
     /** Freeze: hide from customers + suspend owner and staff user accounts. */
-    public function suspend(DecideLaundryRequest $request, Laundry $laundry): LaundryResource
+    public function suspend(SuspendLaundryRequest $request, Laundry $laundry): LaundryResource
     {
         abort_unless($laundry->status === 'approved', 409, 'Only approved laundries can be suspended.');
         $old = ['status' => $laundry->status];
         $laundry->update(['status' => 'suspended', 'is_open' => false]);
         $this->setUserStatus($laundry, 'suspended');
-        Audit::record('laundry.suspended', $laundry, $old, ['status' => 'suspended']);
+        Audit::record('laundry.suspended', $laundry, $old,
+            ['status' => 'suspended', 'reason' => $request->validated('reason')]);
 
         return new LaundryResource($laundry->refresh());
     }
 
     /** Reactivate: back to approved + restore owner/staff accounts. */
-    public function reactivate(DecideLaundryRequest $request, Laundry $laundry): LaundryResource
+    public function reactivate(ReactivateLaundryRequest $request, Laundry $laundry): LaundryResource
     {
         abort_unless($laundry->status === 'suspended', 409, 'Only suspended laundries can be reactivated.');
         $old = ['status' => $laundry->status];

@@ -448,17 +448,20 @@ Phase 0: `NullZoneResolver` بيرجع `null`.
 | `orders.refund` | استرداد يدوي |
 | `laundries.view` · `laundries.approve` · `laundries.manage` | المغاسل |
 | `drivers.view` · `drivers.approve` · `drivers.manage` | السائقين |
-| `users.view` · `users.manage` · `users.suspend` | المستخدمين |
+| `users.view` · `users.manage` · `users.suspend` · `users.force_logout` | المستخدمين — force_logout يلغي tokens + أجهزة (admin فقط) |
 | `zones.manage` | المناطق ورسوم التوصيل |
 | `commissions.view` · `commissions.edit` | العمولات |
 | `payouts.view` · `payouts.mark_paid` | الدفعات |
+| `payments.view` · `webhooks.replay` | الدفعات الأونلاين + إعادة معالجة webhook events |
 | `complaints.view` · `complaints.manage` | الشكاوى |
 | `support.manage` | تذاكر الدعم |
 | `settings.view` · `settings.edit` | الإعدادات |
 | `reports.view` | التقارير |
 | `audit.view` | سجل التدقيق |
 
-- `admin` = كل الصلاحيات (حساب واحد — الـ super admin).
+- `admin` = كل الصلاحيات (الـ super admin).
+- `admin_staff` = subset تشغيلي يومي (`orders.view/cancel/reassign`، `laundries.view/approve`، `drivers.view/approve`، `users.view/suspend`، `payments.view`، `complaints.*`، `support.manage`، `reports.view`، `audit.view`، `settings.view`، `payouts.view`، `commissions.view`) — **بدون** `settings.edit`/`users.manage`/`orders.refund`/`payouts.mark_paid`/`webhooks.replay`/`zones.manage`/`commissions.edit`/`drivers.manage`/`laundries.manage`/`users.force_logout` (تفضل admin فقط).
+
 - الأدوار `customer` و`driver` و`laundry` بدون Spatie permissions — التحقق الفعلي بـ **Policies** (ملكية المورد).
 
 ### صلاحيات موظف المغسلة (`laundry_staff.permissions` JSON — مش Spatie)

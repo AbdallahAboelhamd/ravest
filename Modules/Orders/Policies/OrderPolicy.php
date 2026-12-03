@@ -15,6 +15,7 @@ class OrderPolicy
 
     public function view(User $user, Order $order): bool
     {
-        return $order->customer_id === $user->id || $user->hasRole(UserRole::Admin->value);
+        return $order->customer_id === $user->id
+            || $user->hasRole([UserRole::Admin->value, UserRole::AdminStaff->value]);
     }
 }

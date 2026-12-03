@@ -182,14 +182,14 @@ class CatalogApiTest extends TestCase
 
     public function test_suspending_laundry_hides_it_and_freezes_owner_and_staff(): void
     {
-        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.approve');
+        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.manage');
         $owner = $this->userWithRole(UserRole::Laundry);
         $staffUser = $this->userWithRole(UserRole::Laundry);
         $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id, 'status' => 'approved', 'is_open' => true]);
         LaundryStaff::factory()->create(['laundry_id' => $laundry->id, 'user_id' => $staffUser->id]);
 
         $this->actingAs($admin)
-            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend")
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend", ['reason' => 'complaints'])
             ->assertOk()
             ->assertJsonPath('data.status', 'suspended')
             ->assertJsonPath('data.is_open', false);
@@ -215,11 +215,11 @@ class CatalogApiTest extends TestCase
 
     public function test_suspend_requires_approved_status(): void
     {
-        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.approve');
+        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.manage');
         $laundry = LaundryFactory::new()->create(['status' => 'pending']);
 
         $this->actingAs($admin)
-            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend")
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend", ['reason' => 'complaints'])
             ->assertConflict();
     }
 

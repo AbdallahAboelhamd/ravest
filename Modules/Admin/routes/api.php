@@ -36,6 +36,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
     Route::middleware('can:users.suspend')->patch('admin/users/{user}/status', [UserAdminController::class, 'updateStatus'])
         ->name('admin.users.status');
+    Route::middleware('can:users.force_logout')->post('admin/users/{user}/force-logout', [UserAdminController::class, 'forceLogout'])
+        ->name('admin.users.force-logout');
 
     // Settings: view for admin staff, edit for super admin only
     // (platform.fee drives the online platform-fee part of the cash model).

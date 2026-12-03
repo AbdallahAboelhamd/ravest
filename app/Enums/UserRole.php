@@ -8,4 +8,5 @@ enum UserRole: string
     case Driver = 'driver';
     case Laundry = 'laundry';
     case Admin = 'admin';
+    case AdminStaff = 'admin_staff';
 }

@@ -202,6 +202,9 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 │ المستخدمين               │ GET /admin/users?status=&role=&q=      │
 │ (+ صفحة الموقوفين)       │ → ?status=suspended = الحسابات المجمّدة │
 │                          │ PATCH /{user} | /{user}/status         │
+│                          │ → suspend يمنع الـ API فوراً            │
+│                          │ POST /{user}/force-logout {reason}     │
+│                          │ → يلغى tokens + أجهزة (admin فقط)      │
 │                          │ DELETE /{user} (soft)                  │
 │                          │ DELETE /{user}?permanent=1             │
 │                          │ → حذف نهائي — موقوف + مفيش سجل أعمال   │
@@ -209,7 +212,8 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 │ الموافقة على مغاسل       │ GET /admin/laundries                   │
 │ (+ إيقاف/تفعيل)          │ PATCH /{laundry}/approve|reject        │
 │                          │ PATCH /{laundry}/suspend|reactivate    │
-│                          │ → suspend يجمّد owner + الموظفين        │
+│                          │ → suspend يحتاج laundries.manage +     │
+│                          │   reason إلزامي + يجمّد owner/الموظفين  │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ السائقين + مستنداتهم     │ GET /admin/drivers | /{driver}         │
 │ (+ إيقاف يجمّد الحساب)   │ GET /admin/driver-documents/{id}/file  │

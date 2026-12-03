@@ -109,8 +109,8 @@ Common fields:
 | GET | `/admin/laundries` | قائمة المغاسل |
 | PATCH | `/admin/laundries/{laundry}/approve` | اعتماد |
 | PATCH | `/admin/laundries/{laundry}/reject` | رفض (`reason` اختياري) |
-| PATCH | `/admin/laundries/{laundry}/suspend` | إيقاف — `approved→suspended` + إخفاء من العملاء + تجميد حسابات owner/الموظفين → audit |
-| PATCH | `/admin/laundries/{laundry}/reactivate` | إعادة تفعيل — `suspended→approved` + استرجاع الحسابات → audit |
+| PATCH | `/admin/laundries/{laundry}/suspend` | `laundries.manage` — إيقاف `approved→suspended` + إخفاء من العملاء + تجميد owner/الموظفين + `{reason}` إلزامي → audit |
+| PATCH | `/admin/laundries/{laundry}/reactivate` | `laundries.manage` — إعادة تفعيل `suspended→approved` + استرجاع الحسابات → audit |
 | CRUD | `/admin/zones` | مناطق التوصيل |
 | PATCH | `/admin/zones/{zone}/delivery-fees` | رسوم الاستلام/التوصيل |
 
@@ -279,7 +279,8 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 |---|---|---|---|
 | GET | `/admin/users` (+`/{user}`) | `users.view` | قائمة/عرض المستخدمين — فلاتر `?status=` `?role=` `?q=` (لصفحة الحسابات الموقوفة) |
 | PATCH | `/admin/users/{user}` | `users.manage` | تعديل name/phone/locale → audit |
-| PATCH | `/admin/users/{user}/status` | `users.suspend` | `active\|suspended` → audit (suspended يمنع login) |
+| PATCH | `/admin/users/{user}/status` | `users.suspend` | `active\|suspended` → audit — **suspended بيمنع الـ API فوراً** (middleware على كل request، مش عند login بس) |
+| POST | `/admin/users/{user}/force-logout` | `users.force_logout` | `{reason}` إلزامي — إلغاء كل الـ tokens + حذف الأجهزة (بيوقف الإشعارات كمان) → audit — admin فقط |
 | DELETE | `/admin/users/{user}` | `users.manage` | soft-delete (لا يمكن حذف النفس) → audit |
 | DELETE | `/admin/users/{user}?permanent=1` | `users.manage` | **حذف نهائي** — للموقوفين بس وبدون سجل أعمال (orders/assignments/laundry) → audit |
 | GET | `/admin/settings` | `settings.view` | كل الإعدادات + حدود الـ registry (min/max) |

@@ -5,6 +5,7 @@ namespace Modules\Orders\Services;
 use App\Contracts\OrderStateMachine;
 use App\Enums\ActorRole;
 use App\Enums\OrderStatus;
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Support\Actor;
 use Illuminate\Support\Facades\DB;
@@ -104,7 +105,7 @@ class OrderStateMachineService implements OrderStateMachine
 
         return match ($actor->role) {
             ActorRole::Customer => $order->customer_id === $user->id && ($to !== OrderStatus::Cancelled || $from->isCustomerCancellable()),
-            ActorRole::Admin => $user->hasRole('admin'),
+            ActorRole::Admin => $user->hasRole([UserRole::Admin->value, UserRole::AdminStaff->value]),
             ActorRole::Laundry => $this->isLaundryStaffForOrder($user->id, $order->laundry_id),
             ActorRole::Driver => $order->assignments()->where('is_active', true)->whereHas('driver', fn ($query) => $query->where('user_id', $user->id))->exists(),
         };

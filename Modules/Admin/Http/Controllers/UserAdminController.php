@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Modules\Admin\Http\Requests\ForceLogoutRequest;
 use Modules\Admin\Http\Requests\UpdateUserRequest;
 use Modules\Admin\Http\Requests\UpdateUserStatusRequest;
 use Modules\Admin\Http\Resources\AdminUserResource;
@@ -63,6 +64,31 @@ class UserAdminController extends Controller
         Audit::record('user.status_changed', $user, $old, ['status' => $user->status]);
 
         return new AdminUserResource($user);
+    }
+
+    /**
+     * Force logout: revoke every API token and remove registered devices
+     * (kills sessions AND push notifications). Reason is mandatory.
+     */
+    public function forceLogout(ForceLogoutRequest $request, User $user): JsonResponse
+    {
+        $old = [
+            'tokens' => $user->tokens()->count(),
+            'devices' => $user->devices()->count(),
+        ];
+
+        $user->tokens()->delete();
+        $user->devices()->delete();
+
+        Audit::record('user.force_logged_out', $user, $old,
+            ['reason' => $request->validated('reason')]);
+
+        return response()->json([
+            'data' => [
+                'revoked_tokens' => $old['tokens'],
+                'removed_devices' => $old['devices'],
+            ],
+        ]);
     }
 
     /** Soft-delete — the user keeps history (ratings, complaints, ledgers). */
