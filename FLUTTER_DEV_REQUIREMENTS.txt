@@ -218,6 +218,14 @@ ADMIN PANEL (ويب — role=admin، حساب واحد):
 │                          │ PATCH /admin/drivers/{id}/status       │
 │                          │ → suspended يجمّد user.status كمان      │
 ├──────────────────────────┼────────────────────────────────────────┤
+│ مراقبة الطلبات         │ GET /admin/orders?status=&q=&from=&to=  │
+│                          │ GET /admin/orders/{id} → تفاصيل كاملة │
+│                          │ (timeline + payments + settlement)    │
+│                          │ POST /admin/orders/{id}/cancel        │
+│                          │   {reason إلزامي}                     │
+│                          │ POST /admin/orders/{id}/refund        │
+│                          │   {amount?, reason} → 202 queued      │
+├──────────────────────────┼────────────────────────────────────────┤
 │ إعادة تعيين سائق        │ POST /admin/orders/{order}/reassign    │
 ├──────────────────────────┼────────────────────────────────────────┤
 │ المدفوعات (payouts)      │ GET /admin/payouts                     │

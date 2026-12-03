@@ -292,6 +292,10 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | PATCH | `/admin/complaints/{complaint}/resolve` | `complaints.manage` | `{resolution, liability, refund_amount?}` — استرداد > 0 يشغّل سلسلة refund→reverse كاملة |
 | PATCH | `/admin/complaints/{complaint}/reject` | `complaints.manage` | `{resolution}` — بدون حركة مال |
 | GET | `/admin/reports/daily` | `reports.view` | من daily_stats — `?date=` أو `?from=&to=`، `?scope=platform|laundry|zone|all` |
+| GET | `/admin/orders` | `orders.view` | قائمة الطلبات — فلاتر `status`/`payment_status`/`laundry_id`/`customer_id`/`from`/`to`/`q` (رقم الطلب أو اسم/إيميل العميل) |
+| GET | `/admin/orders/{order}` | `orders.view` | تفاصيل كاملة: items/extras، timeline، assignments+سائق، pickup/delivery (كاش+صور)، price adjustments، payments (مع `gateway_ref`)، settlement، complaints |
+| POST | `/admin/orders/{order}/cancel` | `orders.cancel` | `{reason}` إلزامي — إلغاء إداري من أي حالة غير نهائية → audit + استرداد الـ platform fee تلقائياً عبر listener |
+| POST | `/admin/orders/{order}/refund` | `orders.refund` | `{amount?, reason}` — `amount` اختياري = كامل المتبقي؛ `reason` من `RefundReason` — يرجّع 202 بعد queued job → audit |
 | GET | `/admin/drivers` (+`/{driver}`) | `drivers.view` | قائمة/عرض السائقين + مستنداتهم الحالية |
 | PATCH | `/admin/drivers/{driver}/status` | `drivers.manage` | `pending\|approved\|suspended\|rejected` → audit — `suspended` يجمّد حساب اليوزر كمان، و`approved` يرجّعه لو كان متجمد |
 | GET | `/admin/driver-documents/{document}/file` | `drivers.view` | تحميل ملف المستند (stream) |

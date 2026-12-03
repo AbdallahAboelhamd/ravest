@@ -5,6 +5,7 @@ use Modules\Admin\Http\Controllers\AuditLogController;
 use Modules\Admin\Http\Controllers\ComplaintAdminController;
 use Modules\Admin\Http\Controllers\ContentController;
 use Modules\Admin\Http\Controllers\DriverAdminController;
+use Modules\Admin\Http\Controllers\OrderAdminController;
 use Modules\Admin\Http\Controllers\PayoutAdminController;
 use Modules\Admin\Http\Controllers\ReportController;
 use Modules\Admin\Http\Controllers\SettingAdminController;
@@ -60,6 +61,16 @@ Route::middleware('auth:sanctum')->group(function (): void {
     // Audit log viewer.
     Route::middleware('can:audit.view')->get('admin/audit-logs', [AuditLogController::class, 'index'])
         ->name('admin.audit-logs.index');
+
+    // Orders monitoring + admin actions.
+    Route::middleware('can:orders.view')->group(function (): void {
+        Route::get('admin/orders', [OrderAdminController::class, 'index'])->name('admin.orders.index');
+        Route::get('admin/orders/{order}', [OrderAdminController::class, 'show'])->name('admin.orders.show');
+    });
+    Route::middleware('can:orders.cancel')->post('admin/orders/{order}/cancel', [OrderAdminController::class, 'cancel'])
+        ->name('admin.orders.cancel');
+    Route::middleware('can:orders.refund')->post('admin/orders/{order}/refund', [OrderAdminController::class, 'refund'])
+        ->name('admin.orders.refund');
 
     // Payouts.
     Route::middleware('can:payouts.view')->get('admin/payouts', [PayoutAdminController::class, 'index'])
