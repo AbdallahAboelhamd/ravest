@@ -15,7 +15,9 @@ Route::prefix('auth')->group(function (): void {
     Route::post('login', [AuthController::class, 'login'])
         ->middleware('throttle:login');
     Route::post('password/forgot', [PasswordController::class, 'forgot'])
-        ->middleware('throttle:otp-send');
+        ->middleware('throttle:otp-send')->name('password.forgot');
+    Route::post('password/verify', [PasswordController::class, 'verify'])
+        ->middleware('throttle:60,1')->name('password.verify');
     Route::post('password/reset', [PasswordController::class, 'reset'])
         ->middleware('throttle:60,1');
 

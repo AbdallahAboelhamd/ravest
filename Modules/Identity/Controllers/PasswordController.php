@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Http\Requests\ForgotPasswordRequest;
 use Modules\Identity\Http\Requests\ResetPasswordRequest;
+use Modules\Identity\Http\Requests\VerifyOtpRequest;
 use Modules\Identity\Services\OtpService;
 
 class PasswordController extends Controller
@@ -26,6 +27,13 @@ class PasswordController extends Controller
         return response()->json([
             'data' => ['message' => __('auth.reset_link_sent')],
         ]);
+    }
+
+    public function verify(VerifyOtpRequest $request): JsonResponse
+    {
+        $this->otp->verify(strtolower($request->email), 'reset_password', $request->otp_code, consume: false);
+
+        return response()->json(['data' => ['message' => 'Verification code is valid.']]);
     }
 
     public function reset(ResetPasswordRequest $request): JsonResponse

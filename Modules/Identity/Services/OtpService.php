@@ -41,7 +41,7 @@ class OtpService
     /**
      * @throws ValidationException on invalid/expired/exhausted code.
      */
-    public function verify(string $email, string $purpose, string $code): OtpCode
+    public function verify(string $email, string $purpose, string $code, bool $consume = true): OtpCode
     {
         $otp = OtpCode::where('email', $email)->where('purpose', $purpose)
             ->whereNull('consumed_at')
@@ -63,7 +63,9 @@ class OtpService
             ]);
         }
 
-        $otp->forceFill(['consumed_at' => now()])->save();
+        if ($consume) {
+            $otp->forceFill(['consumed_at' => now()])->save();
+        }
 
         return $otp;
     }
