@@ -11,6 +11,7 @@ use Modules\Catalog\Http\Controllers\AdminLaundryController;
 use Modules\Catalog\Http\Controllers\AdminServiceZoneController;
 use Modules\Catalog\Http\Controllers\CustomerCatalogController;
 use Modules\Catalog\Http\Controllers\FavoriteLaundryController;
+use Modules\Catalog\Http\Controllers\LaundryDocumentController;
 use Modules\Catalog\Http\Controllers\LaundryExtraController;
 use Modules\Catalog\Http\Controllers\LaundryOfferController;
 use Modules\Catalog\Http\Controllers\LaundryProfileController;
@@ -93,6 +94,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('laundry/staff', [LaundryStaffController::class, 'store'])->name('laundry.staff.store');
     Route::patch('laundry/staff/{staff}', [LaundryStaffController::class, 'update'])->name('laundry.staff.update');
     Route::delete('laundry/staff/{staff}', [LaundryStaffController::class, 'destroy'])->name('laundry.staff.destroy');
+
+    Route::get('laundry/documents', [LaundryDocumentController::class, 'index'])->name('laundry.documents.index');
+    Route::post('laundry/documents', [LaundryDocumentController::class, 'store'])->name('laundry.documents.store');
+    Route::delete('laundry/documents/{document}', [LaundryDocumentController::class, 'destroy'])->name('laundry.documents.destroy');
 
     Route::middleware('can:laundries.view')->get('admin/laundries', [AdminLaundryController::class, 'index'])->name('admin.laundries.index');
     Route::patch('admin/laundries/{laundry}/approve', [AdminLaundryController::class, 'approve'])->name('admin.laundries.approve');

@@ -59,6 +59,11 @@ class Laundry extends Model
             ->withTimestamps();
     }
 
+    public function documents(): HasMany
+    {
+        return $this->hasMany(LaundryDocument::class);
+    }
+
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);
