@@ -2,11 +2,11 @@
 
 namespace Modules\Logistics\Http\Requests;
 
+use App\Enums\OrderStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Modules\Catalog\Models\Laundry;
 use Modules\Catalog\Models\LaundryStaff;
-use Modules\Orders\Enums\OrderStatus;
 
 class LaundryOrdersIndexRequest extends FormRequest
 {

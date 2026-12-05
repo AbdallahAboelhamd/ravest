@@ -668,13 +668,6 @@ class DriverActionsHttpTest extends OrderTestCase
 
     public function test_location_throttle_allows_thirty_requests_per_minute(): void
     {
-        $this->markTestSkipped(
-            'Bug: POST /driver/location is wrapped by the group throttle:60,1 and its own throttle:30,1. '
-            .'Authenticated requests use only the user id as the limiter key, so both limiters share one counter '
-            .'and increment it twice per request. The effective limit is 15/minute (the 16th request returns 429) '
-            .'even though the route declares throttle:30,1.'
-        );
-
         [$user] = $this->driverUser(['availability' => 'offline']);
 
         for ($attempt = 1; $attempt <= 30; $attempt++) {

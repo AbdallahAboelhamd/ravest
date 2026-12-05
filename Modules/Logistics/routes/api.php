@@ -13,7 +13,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
     Route::post('driver/jobs/{offer}/accept', [DriverController::class, 'acceptOffer'])->name('driver.jobs.accept');
     Route::post('driver/jobs/{offer}/reject', [DriverController::class, 'rejectOffer'])->name('driver.jobs.reject');
     Route::put('driver/availability', [DriverController::class, 'availability'])->name('driver.availability');
-    Route::post('driver/location', [DriverController::class, 'location'])->middleware('throttle:30,1')->name('driver.location');
+    Route::post('driver/location', [DriverController::class, 'location'])->middleware('throttle:driver-location')->name('driver.location');
     Route::patch('driver/assignments/{assignment}/status', [DriverController::class, 'assignmentStatus'])->name('driver.assignments.status');
     Route::post('driver/assignments/{assignment}/pickup', [DriverController::class, 'pickup'])->name('driver.assignments.pickup');
     Route::post('driver/assignments/{assignment}/handover', [DriverController::class, 'handover'])->name('driver.assignments.handover');

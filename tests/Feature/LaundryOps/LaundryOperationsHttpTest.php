@@ -46,11 +46,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_index_lists_only_the_staff_laundry_orders_newest_first(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrdersIndexRequest imports Modules\Orders\Enums\OrderStatus, which does not exist; '
-            .'any authorized request to GET /api/v1/laundry/orders returns 500 "Class not found" (expected 200).'
-        );
-
         [$staff, $laundry] = $this->laundryStaff();
         $older = $this->orderFor($laundry, OrderStatus::AwaitingLaundryAccept);
         $newer = $this->orderFor($laundry, OrderStatus::PickedUp);
@@ -68,11 +63,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_index_lists_orders_for_the_laundry_owner(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrdersIndexRequest imports Modules\Orders\Enums\OrderStatus, which does not exist; '
-            .'any authorized request to GET /api/v1/laundry/orders returns 500 "Class not found" (expected 200).'
-        );
-
         $owner = $this->userWithRole(UserRole::Laundry);
         $laundry = Laundry::factory()->create(['owner_id' => $owner->id]);
         $order = $this->orderFor($laundry, OrderStatus::PickedUp);
@@ -85,11 +75,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_index_filters_by_status(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrdersIndexRequest imports Modules\Orders\Enums\OrderStatus, which does not exist; '
-            .'any authorized request to GET /api/v1/laundry/orders returns 500 "Class not found" (expected 200).'
-        );
-
         [$staff, $laundry] = $this->laundryStaff();
         $awaiting = $this->orderFor($laundry, OrderStatus::AwaitingLaundryAccept);
         $this->orderFor($laundry, OrderStatus::PickedUp);
@@ -104,11 +89,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_index_rejects_an_unknown_status_filter_with_422(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrdersIndexRequest imports Modules\Orders\Enums\OrderStatus, which does not exist; '
-            .'validation throws a 500 before the 422 can be produced.'
-        );
-
         [$staff] = $this->laundryStaff();
 
         $this->actingAs($staff)
@@ -119,11 +99,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_index_rejects_a_per_page_above_fifty_with_422(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrdersIndexRequest imports Modules\Orders\Enums\OrderStatus, which does not exist; '
-            .'validation throws a 500 before the 422 can be produced.'
-        );
-
         [$staff] = $this->laundryStaff();
 
         $this->actingAs($staff)
@@ -615,11 +590,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_approve_adjustment_marks_it_approved_and_dispatches_the_decision(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrderController::approveAdjustment() omits the Order $order parameter, so route parameters '
-            .'shift and $adjustment receives the {order} string; authorized calls return 500 (expected 200).'
-        );
-
         $customer = $this->userWithRole(UserRole::Customer);
         $order = Order::factory()->create(['customer_id' => $customer->id]);
         $adjustment = OrderPriceAdjustment::factory()->create([
@@ -654,11 +624,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_approve_adjustment_returns_409_when_it_is_already_decided(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrderController::approveAdjustment() omits the Order $order parameter, so route parameters '
-            .'shift and $adjustment receives the {order} string; authorized calls return 500 (expected 409).'
-        );
-
         $customer = $this->userWithRole(UserRole::Customer);
         $order = Order::factory()->create(['customer_id' => $customer->id]);
         $adjustment = OrderPriceAdjustment::factory()->create([
@@ -696,11 +661,6 @@ class LaundryOperationsHttpTest extends OrderTestCase
 
     public function test_reject_adjustment_marks_it_rejected(): void
     {
-        $this->markTestSkipped(
-            'Bug: LaundryOrderController::rejectAdjustment() omits the Order $order parameter, so route parameters '
-            .'shift and $adjustment receives the {order} string; authorized calls return 500 (expected 200).'
-        );
-
         $customer = $this->userWithRole(UserRole::Customer);
         $order = Order::factory()->create(['customer_id' => $customer->id]);
         $adjustment = OrderPriceAdjustment::factory()->create([

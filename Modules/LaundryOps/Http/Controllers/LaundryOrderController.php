@@ -77,12 +77,12 @@ class LaundryOrderController extends Controller
         return new OrderPickupResource($operations->confirmLaundryReceipt($assignment, $request->user()->id));
     }
 
-    public function approveAdjustment(CustomerAdjustmentDecisionRequest $request, OrderPriceAdjustment $adjustment, LaundryOperationsService $operations): OrderPriceAdjustmentResource
+    public function approveAdjustment(CustomerAdjustmentDecisionRequest $request, Order $order, OrderPriceAdjustment $adjustment, LaundryOperationsService $operations): OrderPriceAdjustmentResource
     {
         return new OrderPriceAdjustmentResource($operations->decidePriceAdjustment($adjustment->id, $request->user()->id, true));
     }
 
-    public function rejectAdjustment(CustomerAdjustmentDecisionRequest $request, OrderPriceAdjustment $adjustment, LaundryOperationsService $operations): OrderPriceAdjustmentResource
+    public function rejectAdjustment(CustomerAdjustmentDecisionRequest $request, Order $order, OrderPriceAdjustment $adjustment, LaundryOperationsService $operations): OrderPriceAdjustmentResource
     {
         return new OrderPriceAdjustmentResource($operations->decidePriceAdjustment($adjustment->id, $request->user()->id, false));
     }
