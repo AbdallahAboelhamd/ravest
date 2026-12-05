@@ -18,7 +18,8 @@ class DriverDocument extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'driver_id', 'type', 'file_path', 'status', 'reviewed_by', 'reviewed_at', 'expires_at',
+        'driver_id', 'type', 'file_path', 'file_back_path', 'document_number', 'issued_at',
+        'birth_year', 'status', 'reviewed_by', 'reviewed_at', 'expires_at',
         'rejection_reason', 'is_current',
     ];
 
@@ -28,6 +29,8 @@ class DriverDocument extends Model
             'type' => DriverDocumentType::class,
             'reviewed_at' => 'datetime',
             'expires_at' => 'datetime',
+            'issued_at' => 'date',
+            'birth_year' => 'integer',
             'is_current' => 'boolean',
         ];
     }

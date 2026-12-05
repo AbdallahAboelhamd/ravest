@@ -27,11 +27,16 @@ class DriverDocumentController extends Controller
     {
         $driver = $this->driver($request);
         $file = $request->file('file');
-        $path = $file->storeAs(
-            "driver-documents/{$driver->id}",
-            $request->validated('type').'-'.bin2hex(random_bytes(8)).'.'.$file->getClientOriginalExtension(),
-            'local',
-        );
+        $back = $request->file('file_back');
+        $store = function ($upload, string $suffix) use ($driver, $request): string {
+            return $upload->storeAs(
+                "driver-documents/{$driver->id}",
+                $request->validated('type').'-'.$suffix.'-'.bin2hex(random_bytes(8)).'.'.$upload->getClientOriginalExtension(),
+                'local',
+            );
+        };
+        $path = $store($file, 'front');
+        $backPath = $back !== null ? $store($back, 'back') : null;
 
         // Supersede the previous current document of the same type.
         $driver->documents()
@@ -42,6 +47,10 @@ class DriverDocumentController extends Controller
         $document = $driver->documents()->create([
             'type' => $request->validated('type'),
             'file_path' => $path,
+            'file_back_path' => $backPath,
+            'document_number' => $request->validated('document_number'),
+            'issued_at' => $request->validated('issued_at'),
+            'birth_year' => $request->validated('birth_year'),
             'status' => 'pending',
             'expires_at' => $request->validated('expires_at'),
             'is_current' => 1,
@@ -55,8 +64,10 @@ class DriverDocumentController extends Controller
         abort_unless((int) $document->driver->user_id === (int) auth()->id(), 403);
         abort_unless(in_array($document->status, ['pending', 'rejected'], true), 409);
 
-        if ($document->file_path !== null && Storage::disk('local')->exists($document->file_path)) {
-            Storage::disk('local')->delete($document->file_path);
+        foreach ([$document->file_path, $document->file_back_path] as $p) {
+            if ($p !== null && Storage::disk('local')->exists($p)) {
+                Storage::disk('local')->delete($p);
+            }
         }
         $document->delete();
 

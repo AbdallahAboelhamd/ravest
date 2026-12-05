@@ -8,6 +8,7 @@ use App\Support\DistanceResult;
 use App\Support\LatLng;
 use App\Support\Money;
 use App\Support\Settings;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
