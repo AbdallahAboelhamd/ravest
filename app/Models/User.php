@@ -15,7 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Modules\Admin\Models\AdminNote;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'phone', 'password', 'avatar', 'locale', 'status', 'notification_preferences'])]
+#[Fillable(['name', 'email', 'phone', 'gender', 'password', 'avatar', 'locale', 'status', 'notification_preferences'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {

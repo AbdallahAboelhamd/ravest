@@ -15,10 +15,13 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['nullable', 'string', 'max:255', 'required_without_all:first_name,last_name'],
+            'first_name' => ['nullable', 'string', 'max:255'],
+            'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'phone' => ['nullable', 'string', 'max:20'],
+            'gender' => ['nullable', 'string', Rule::in(['male', 'female'])],
             'locale' => ['nullable', 'string', 'in:ar,en'],
             'role' => ['required', 'string', Rule::in(['customer', 'driver', 'laundry'])],
             'otp_code' => ['required', 'string', 'digits:6'],
