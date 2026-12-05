@@ -34,6 +34,8 @@ class RolesAndPermissionsSeeder extends Seeder
         'system.health',
         'content.manage',
         'data_requests.manage',
+        'wallets.adjust',
+        'approvals.decide',
     ];
 
     /**

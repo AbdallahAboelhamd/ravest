@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Admin\Http\Controllers\AdminNoteController;
+use Modules\Admin\Http\Controllers\ApprovalController;
 use Modules\Admin\Http\Controllers\AuditLogController;
 use Modules\Admin\Http\Controllers\ComplaintAdminController;
 use Modules\Admin\Http\Controllers\ContentController;
@@ -158,6 +159,16 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('admin/data-requests/{dataRequest}/download', [DataRequestController::class, 'download'])
             ->name('admin.data-requests.download');
     });
+
+    // Maker-checker approvals (wallet adjustments etc.).
+    Route::get('admin/approvals', [ApprovalController::class, 'index'])->middleware('can:approvals.decide')
+        ->name('admin.approvals.index');
+    Route::post('admin/approvals', [ApprovalController::class, 'store'])->middleware('can:wallets.adjust')
+        ->name('admin.approvals.store');
+    Route::post('admin/approvals/{approvalRequest}/approve', [ApprovalController::class, 'approve'])
+        ->middleware('can:approvals.decide')->name('admin.approvals.approve');
+    Route::post('admin/approvals/{approvalRequest}/reject', [ApprovalController::class, 'reject'])
+        ->middleware('can:approvals.decide')->name('admin.approvals.reject');
 
     // Complaints queue.
     Route::middleware('can:complaints.view')->get('admin/complaints', [ComplaintAdminController::class, 'index'])
