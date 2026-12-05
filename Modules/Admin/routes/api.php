@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Admin\Http\Controllers\AdminNoteController;
 use Modules\Admin\Http\Controllers\ApprovalController;
 use Modules\Admin\Http\Controllers\AuditLogController;
+use Modules\Admin\Http\Controllers\BroadcastController;
 use Modules\Admin\Http\Controllers\ComplaintAdminController;
 use Modules\Admin\Http\Controllers\ContentController;
 use Modules\Admin\Http\Controllers\DataRequestController;
@@ -169,6 +170,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
         ->middleware('can:approvals.decide')->name('admin.approvals.approve');
     Route::post('admin/approvals/{approvalRequest}/reject', [ApprovalController::class, 'reject'])
         ->middleware('can:approvals.decide')->name('admin.approvals.reject');
+
+    // Broadcasts: targeted announcements to user audiences.
+    Route::middleware('can:broadcasts.manage')->group(function (): void {
+        Route::get('admin/broadcasts', [BroadcastController::class, 'index'])->name('admin.broadcasts.index');
+        Route::post('admin/broadcasts', [BroadcastController::class, 'store'])->name('admin.broadcasts.store');
+        Route::get('admin/broadcasts/{broadcast}', [BroadcastController::class, 'show'])->name('admin.broadcasts.show');
+        Route::post('admin/broadcasts/{broadcast}/send', [BroadcastController::class, 'send'])->name('admin.broadcasts.send');
+        Route::delete('admin/broadcasts/{broadcast}', [BroadcastController::class, 'destroy'])->name('admin.broadcasts.destroy');
+    });
 
     // Complaints queue.
     Route::middleware('can:complaints.view')->get('admin/complaints', [ComplaintAdminController::class, 'index'])

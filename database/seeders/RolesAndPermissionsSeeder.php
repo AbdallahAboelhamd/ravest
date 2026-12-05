@@ -36,6 +36,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'data_requests.manage',
         'wallets.adjust',
         'approvals.decide',
+        'broadcasts.manage',
     ];
 
     /**
