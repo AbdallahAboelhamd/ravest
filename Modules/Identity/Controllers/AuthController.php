@@ -14,6 +14,7 @@ use Modules\Identity\Http\Requests\LoginRequest;
 use Modules\Identity\Http\Requests\RegisterRequest;
 use Modules\Identity\Http\Requests\UpdatePasswordRequest;
 use Modules\Identity\Http\Requests\UpdateProfileRequest;
+use Modules\Identity\Http\Requests\VerifyEmailRequest;
 use Modules\Identity\Http\Resources\UserResource;
 use Modules\Identity\Services\OtpService;
 
@@ -23,9 +24,13 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $user = DB::transaction(function () use ($request) {
-            $this->otp->verify($request->email, 'register', $request->otp_code);
+        $verified = $request->otp_code !== null;
 
+        if ($verified) {
+            $this->otp->verify($request->email, 'register', $request->otp_code);
+        }
+
+        $user = DB::transaction(function () use ($request, $verified) {
             $name = $request->name ?? trim(trim((string) $request->first_name).' '.trim((string) $request->last_name));
 
             $user = User::create([
@@ -41,15 +46,22 @@ class AuthController extends Controller
                     : Str::random(40),
                 'locale' => $request->locale ?? 'ar',
                 'status' => 'active',
-                'email_verified_at' => now(),
+                'email_verified_at' => $verified ? now() : null,
             ]);
             $user->assignRole($request->validated('role'));
-            $user->markEmailAsVerified();
+            if ($verified) {
+                $user->markEmailAsVerified();
+            }
 
             return $user;
         });
 
         Audit::record('auth.register', $user, null, ['email' => $user->email]);
+
+        if (! $verified) {
+            // App flow verifies email on the last onboarding screen.
+            $this->otp->send($user->email, 'register', $request->ip());
+        }
 
         return $this->tokenResponse($user, 'Registration successful.', 201);
     }
@@ -86,6 +98,21 @@ class AuthController extends Controller
         Audit::record('auth.password_updated', $request->user(), null);
 
         return response()->json(['data' => ['message' => 'Password updated.']]);
+    }
+
+    public function verifyEmail(VerifyEmailRequest $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['data' => ['message' => 'Email already verified.']]);
+        }
+
+        $this->otp->verify($user->email, 'register', $request->otp_code);
+        $user->markEmailAsVerified();
+        Audit::record('auth.email_verified', $user, null, ['email' => $user->email]);
+
+        return response()->json(['data' => ['message' => 'Email verified.']]);
     }
 
     public function me(Request $request): JsonResponse

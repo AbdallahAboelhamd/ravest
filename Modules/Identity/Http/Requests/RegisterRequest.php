@@ -24,7 +24,7 @@ class RegisterRequest extends FormRequest
             'gender' => ['nullable', 'string', Rule::in(['male', 'female'])],
             'locale' => ['nullable', 'string', 'in:ar,en'],
             'role' => ['required', 'string', Rule::in(['customer', 'driver', 'laundry'])],
-            'otp_code' => ['required', 'string', 'digits:6'],
+            'otp_code' => ['nullable', 'string', 'digits:6'],
         ];
     }
 }

@@ -25,6 +25,7 @@ Route::prefix('auth')->group(function (): void {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
         Route::patch('me', [AuthController::class, 'updateMe']);
+        Route::post('email/verify', [AuthController::class, 'verifyEmail'])->name('auth.email.verify');
         Route::put('password', [AuthController::class, 'updatePassword'])->name('auth.password.update');
         Route::post('devices', [DeviceController::class, 'store'])
             ->middleware('throttle:60,1');
