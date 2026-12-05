@@ -1,0 +1,107 @@
+<?php
+
+namespace Tests\Feature\Catalog;
+
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Catalog\Database\Factories\LaundryFactory;
+use Modules\Catalog\Models\LaundryStaff;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class LaundryStaffApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function userWithRole(UserRole $role): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate($role->value, 'web'));
+
+        return $user;
+    }
+
+    public function test_owner_can_list_add_update_remove_staff(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $member = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+
+        // index — empty
+        $this->actingAs($owner)->getJson('/api/v1/laundry/staff?laundry_id='.$laundry->id)
+            ->assertOk()->assertJsonCount(0, 'data');
+
+        // store
+        $id = $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $member->id,
+            'role' => 'staff', 'permissions' => ['services.manage'],
+        ])->assertCreated()->json('data.id');
+
+        $this->assertDatabaseHas('laundry_staff', ['id' => $id, 'user_id' => $member->id]);
+
+        // index now lists it
+        $this->actingAs($owner)->getJson('/api/v1/laundry/staff?laundry_id='.$laundry->id)
+            ->assertOk()->assertJsonCount(1, 'data');
+
+        // update
+        $this->actingAs($owner)->patchJson("/api/v1/laundry/staff/{$id}", [
+            'role' => 'manager', 'permissions' => ['staff.manage'],
+        ])->assertOk()->assertJsonPath('data.role', 'manager');
+
+        // destroy
+        $this->actingAs($owner)->deleteJson("/api/v1/laundry/staff/{$id}")->assertNoContent();
+        $this->assertSoftDeleted('laundry_staff', ['id' => $id]);
+    }
+
+    public function test_store_rejects_non_laundry_user(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $customer = $this->userWithRole(UserRole::Customer);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+
+        $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $customer->id,
+        ])->assertUnprocessable();
+    }
+
+    public function test_store_rejects_duplicate_staff(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $member = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+
+        $payload = ['laundry_id' => $laundry->id, 'user_id' => $member->id];
+        $this->actingAs($owner)->postJson('/api/v1/laundry/staff', $payload)->assertCreated();
+        $this->actingAs($owner)->postJson('/api/v1/laundry/staff', $payload)->assertUnprocessable();
+    }
+
+    public function test_cross_tenant_is_forbidden(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $other = $this->userWithRole(UserRole::Laundry);
+        $member = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $other->id]);
+
+        $this->actingAs($owner)->getJson('/api/v1/laundry/staff?laundry_id='.$laundry->id)
+            ->assertForbidden();
+        $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $member->id,
+        ])->assertForbidden();
+    }
+
+    public function test_staff_without_staff_manage_cannot_manage(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $staffUser = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+        LaundryStaff::query()->create([
+            'laundry_id' => $laundry->id, 'user_id' => $staffUser->id,
+            'permissions' => ['services.manage'],
+        ]);
+
+        $this->actingAs($staffUser)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $staffUser->id,
+        ])->assertForbidden();
+    }
+}
