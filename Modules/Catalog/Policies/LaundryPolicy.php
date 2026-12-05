@@ -56,6 +56,6 @@ class LaundryPolicy
             return false;
         }
 
-        return $staff->permissions === null || in_array($permission, $staff->permissions, true);
+        return $staff->permissions === null || in_array($permission, (array) $staff->permissions, true);
     }
 }

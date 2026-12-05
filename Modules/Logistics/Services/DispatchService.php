@@ -74,6 +74,14 @@ class DispatchService
             $order = Order::query()->lockForUpdate()->findOrFail($offer->order_id);
             $expectedStatus = $offer->leg === AssignmentLeg::Pickup ? 'awaiting_pickup_driver' : 'awaiting_delivery_driver';
             abort_unless($order->status->value === $expectedStatus, 409);
+
+            // Lock assignments for this order+leg to prevent concurrent accepts
+            // from triggering the unique (order_id, leg, is_active) index.
+            DriverAssignment::query()->lockForUpdate()
+                ->where('order_id', $offer->order_id)
+                ->where('leg', $offer->leg->value)
+                ->get();
+
             abort_unless(! DriverAssignment::query()->where('order_id', $offer->order_id)->where('leg', $offer->leg->value)->where('is_active', 1)->exists(), 409);
             $driver = $offer->driver;
             abort_unless($driver->status->value === 'approved' && $driver->availability === 'online' && ! $driver->assignments()->where('is_active', 1)->exists() && $this->hasValidDocuments($driver), 409);

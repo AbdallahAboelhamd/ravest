@@ -11,6 +11,7 @@ use Modules\Admin\Http\Requests\StoreAdminNoteRequest;
 use Modules\Admin\Http\Resources\AdminNoteResource;
 use Modules\Admin\Models\AdminNote;
 use Modules\Orders\Models\Order;
+use RuntimeException;
 
 /** Internal admin memos attached to orders or users (polymorphic). */
 class AdminNoteController extends Controller
@@ -39,7 +40,26 @@ class AdminNoteController extends Controller
     {
         abort_unless($note->user_id === auth()->id(), 403, 'Only the note author can delete it.');
 
-        Audit::record('admin_note.deleted', $note->notable, null, ['note_id' => $note->id]);
+        // Verify permission on the parent entity.
+        $notable = $note->notable;
+        if ($notable === null) {
+            // Parent was permanently deleted — allow deletion but log with type/id only.
+            Audit::record('admin_note.deleted', "deleted_entity:{$note->notable_type}:{$note->notable_id}", null,
+                ['note_id' => $note->id, 'notable_type' => $note->notable_type, 'notable_id' => $note->notable_id]);
+            $note->delete();
+
+            return response()->json(null, 204);
+        }
+
+        if ($notable instanceof Order) {
+            abort_unless(auth()->user()->can('orders.view'), 403, 'Missing orders.view permission.');
+        } elseif ($notable instanceof User) {
+            abort_unless(auth()->user()->can('users.view'), 403, 'Missing users.view permission.');
+        } else {
+            throw new RuntimeException("Unsupported notable type [{$note->notable_type}].");
+        }
+
+        Audit::record('admin_note.deleted', $notable, null, ['note_id' => $note->id]);
         $note->delete();
 
         return response()->json(null, 204);
