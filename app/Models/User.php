@@ -15,7 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Modules\Admin\Models\AdminNote;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'phone', 'gender', 'password', 'avatar', 'locale', 'status', 'notification_preferences'])]
+#[Fillable(['name', 'email', 'phone', 'gender', 'password', 'avatar', 'locale', 'status', 'password_set_at', 'notification_preferences'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -27,6 +27,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'password_set_at' => 'datetime',
             'notification_preferences' => 'array',
         ];
     }

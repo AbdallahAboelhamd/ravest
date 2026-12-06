@@ -4,15 +4,20 @@ namespace Modules\Catalog\Http\Controllers;
 
 use App\Models\User;
 use App\Support\Audit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Storage;
 use Modules\Catalog\Events\LaundryApproved;
 use Modules\Catalog\Events\LaundryRejected;
 use Modules\Catalog\Http\Requests\DecideLaundryRequest;
 use Modules\Catalog\Http\Requests\ReactivateLaundryRequest;
 use Modules\Catalog\Http\Requests\SetLaundryOpenRequest;
 use Modules\Catalog\Http\Requests\SuspendLaundryRequest;
+use Modules\Catalog\Http\Resources\LaundryDocumentResource;
 use Modules\Catalog\Http\Resources\LaundryResource;
 use Modules\Catalog\Models\Laundry;
+use Modules\Catalog\Models\LaundryDocument;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AdminLaundryController extends Controller
 {
@@ -84,6 +89,59 @@ class AdminLaundryController extends Controller
             ['is_open' => $laundry->is_open, 'reason' => $request->validated('reason')]);
 
         return new LaundryResource($laundry->refresh());
+    }
+
+    public function documents(Laundry $laundry): AnonymousResourceCollection
+    {
+        $this->authorize('view', $laundry);
+
+        return LaundryDocumentResource::collection(
+            $laundry->documents()->latest('id')->paginate(30),
+        );
+    }
+
+    public function approveDocument(LaundryDocument $document): JsonResponse
+    {
+        $this->authorize('approve', Laundry::class);
+        abort_unless($document->status === 'pending', 409, 'Only pending documents can be reviewed.');
+
+        $document->update([
+            'status' => 'approved',
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+            'rejection_reason' => null,
+        ]);
+        Audit::record('laundry_document.approved', $document,
+            ['status' => 'pending'], ['status' => 'approved']);
+
+        return response()->json(['message' => 'Document approved.']);
+    }
+
+    public function rejectDocument(DecideLaundryRequest $request, LaundryDocument $document): JsonResponse
+    {
+        $this->authorize('approve', Laundry::class);
+        abort_unless($document->status === 'pending', 409, 'Only pending documents can be reviewed.');
+        abort_if(blank($request->validated('reason')), 422, 'A rejection reason is required.');
+
+        $document->update([
+            'status' => 'rejected',
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+            'rejection_reason' => $request->validated('reason'),
+        ]);
+        Audit::record('laundry_document.rejected', $document,
+            ['status' => 'pending'], ['status' => 'rejected', 'reason' => $request->validated('reason')]);
+
+        return response()->json(['message' => 'Document rejected.']);
+    }
+
+    public function documentFile(LaundryDocument $document): BinaryFileResponse
+    {
+        $this->authorize('viewAny', Laundry::class);
+        abort_if($document->file_path === null
+            || ! Storage::disk('local')->exists($document->file_path), 404);
+
+        return response()->file(Storage::disk('local')->path($document->file_path));
     }
 
     private function setUserStatus(Laundry $laundry, string $status): void

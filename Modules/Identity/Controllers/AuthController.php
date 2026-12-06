@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 use Modules\Identity\Http\Requests\LoginRequest;
 use Modules\Identity\Http\Requests\RegisterRequest;
 use Modules\Identity\Http\Requests\UpdatePasswordRequest;
@@ -44,6 +45,7 @@ class AuthController extends Controller
                 'password' => $request->password !== null
                     ? $request->password
                     : Str::random(40),
+                'password_set_at' => $request->password !== null ? now() : null,
                 'locale' => $request->locale ?? 'ar',
                 'status' => 'active',
                 'email_verified_at' => $verified ? now() : null,
@@ -94,8 +96,30 @@ class AuthController extends Controller
 
     public function updatePassword(UpdatePasswordRequest $request): JsonResponse
     {
-        $request->user()->update(['password' => $request->validated('password')]);
-        Audit::record('auth.password_updated', $request->user(), null);
+        $user = $request->user();
+
+        // First-time set (OTP-only registration) has no real password yet —
+        // password_set_at is null. Afterwards the current password is required.
+        if ($user->password_set_at !== null) {
+            if ($request->validated('current_password') === null
+                || ! Hash::check($request->validated('current_password'), $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => [__('auth.password')],
+                ]);
+            }
+        }
+
+        $user->update([
+            'password' => $request->validated('password'),
+            'password_set_at' => now(),
+        ]);
+        // Revoke every other session — the current token stays valid.
+        // currentAccessToken() is a TransientToken under tests/actingAs.
+        $current = $user->currentAccessToken();
+        $user->tokens()
+            ->when($current instanceof PersonalAccessToken, fn ($q) => $q->where('id', '!=', $current->id))
+            ->delete();
+        Audit::record('auth.password_updated', $user, null);
 
         return response()->json(['data' => ['message' => 'Password updated.']]);
     }

@@ -105,6 +105,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::patch('admin/laundries/{laundry}/suspend', [AdminLaundryController::class, 'suspend'])->name('admin.laundries.suspend');
     Route::patch('admin/laundries/{laundry}/reactivate', [AdminLaundryController::class, 'reactivate'])->name('admin.laundries.reactivate');
     Route::patch('admin/laundries/{laundry}/open', [AdminLaundryController::class, 'setOpen'])->name('admin.laundries.open');
+    Route::get('admin/laundries/{laundry}/documents', [AdminLaundryController::class, 'documents'])->name('admin.laundries.documents');
+    Route::get('admin/laundry-documents/{document}/file', [AdminLaundryController::class, 'documentFile'])->name('admin.laundry-documents.file');
+    Route::post('admin/laundry-documents/{document}/approve', [AdminLaundryController::class, 'approveDocument'])->name('admin.laundry-documents.approve');
+    Route::post('admin/laundry-documents/{document}/reject', [AdminLaundryController::class, 'rejectDocument'])->name('admin.laundry-documents.reject');
 
     // Shared catalog dictionaries — admin content management.
     Route::middleware('can:content.manage')->group(function (): void {
