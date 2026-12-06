@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Fakes\FakeGateway;
+use Modules\Billing\Gateways\TapGateway;
 
 return [
 
@@ -21,6 +22,25 @@ return [
 
     'gateways' => [
         'fake' => FakeGateway::class,
+        'tap' => TapGateway::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tap Payments
+    |--------------------------------------------------------------------------
+    |
+    | Hosted-checkout charges (source.id = src_all → mada, cards, Apple Pay,
+    | STC Pay) confirmed via the post.url webhook. Credentials live in .env
+    | ONLY — TAP_SECRET_KEY is the sk_test_/sk_live_ API key.
+    |
+    */
+
+    'tap' => [
+        'secret_key' => env('TAP_SECRET_KEY'),
+        'api_url' => env('TAP_API_URL', 'https://api.tap.company/v2'),
+        'redirect_url' => env('TAP_REDIRECT_URL'),
+        'country_code' => (int) env('TAP_COUNTRY_CODE', 966),
     ],
 
 ];

@@ -81,19 +81,22 @@ class PaymentService implements PaymentServiceContract
                 metadata: ['order_id' => $order->id],
             ));
 
+            // Async gateways (e.g. Tap hosted checkout) return 'pending' —
+            // the payment stays Pending until the webhook confirms it.
             $paid = $charge->status === 'paid';
+            $pending = $charge->status === 'pending';
 
             $payment->update([
                 'gateway_ref' => $charge->gatewayRef,
-                'status' => $paid ? PaymentStatus::Paid->value : PaymentStatus::Failed->value,
+                'status' => $paid ? PaymentStatus::Paid->value : ($pending ? PaymentStatus::Pending->value : PaymentStatus::Failed->value),
                 'paid_at' => $paid ? now() : null,
-                'failure_reason' => $charge->failureReason,
+                'failure_reason' => $pending ? null : $charge->failureReason,
                 'metadata' => array_filter(['checkout_url' => $charge->checkoutUrl]),
             ]);
 
             if ($paid) {
                 Event::dispatch(new PaymentConfirmed($payment->id, $order->id, PaymentType::Charge->value, $amount));
-            } else {
+            } elseif (! $pending) {
                 Event::dispatch(new PaymentFailed($payment->id, $order->id, PaymentType::Charge->value, (string) $charge->failureReason));
             }
 
