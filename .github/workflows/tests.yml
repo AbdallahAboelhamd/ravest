@@ -1,0 +1,88 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  sqlite:
+    name: PHP 8.3 · SQLite
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, bcmath, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run the test suite
+        run: php artisan test --compact
+
+  mysql:
+    name: PHP 8.3 · MySQL 8
+    runs-on: ubuntu-latest
+
+    # The SQLite run cannot prove lock/unique-index behaviour under real
+    # concurrency (double accept on a leg, duplicate complaint, wallet
+    # idempotency). This job runs the same suite against MySQL so those paths
+    # are exercised with real row locks.
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: ravest_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      # Process env wins over phpunit.xml's <env> entries (force defaults to
+      # false), so the suite runs against MySQL instead of in-memory SQLite.
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: ravest_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, bcmath, pdo_mysql
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Assert the MySQL driver is actually in use
+        run: |
+          php artisan tinker --execute="exit(DB::connection()->getDriverName() === 'mysql' ? 0 : 1);"
+
+      - name: Run the test suite against MySQL
+        run: php artisan test --compact

@@ -87,7 +87,16 @@ class DispatchService
             $driver = $offer->driver;
             abort_unless($driver->status->value === 'approved' && $driver->availability === 'online' && ! $driver->assignments()->where('is_active', 1)->exists() && $this->hasValidDocuments($driver), 409);
 
-            $assignment = $this->createAssignment($order, $driver, $offer->leg, AssignedBy::Auto, null, $offer);
+            try {
+                $assignment = $this->createAssignment($order, $driver, $offer->leg, AssignedBy::Auto, null, $offer);
+            } catch (UniqueConstraintViolationException) {
+                // Two offers for the same leg were accepted concurrently: the
+                // unique (order_id, leg, is_active) index fired after both
+                // transactions passed the existence check. Report a conflict
+                // instead of leaking a 500.
+                abort(409, 'This leg is already assigned to another driver.');
+            }
+
             $offer->update(['status' => DriverJobOfferStatus::Accepted, 'responded_at' => now()]);
             DriverJobOffer::query()->where('order_id', $offer->order_id)->where('leg', $offer->leg->value)->where('id', '<>', $offer->id)->where('status', DriverJobOfferStatus::Sent)->update(['status' => DriverJobOfferStatus::Expired, 'responded_at' => now()]);
             Event::dispatch(new DriverAssigned($assignment->id, $assignment->order_id, $assignment->driver_id, $assignment->leg->value, $assignment->assigned_by->value));

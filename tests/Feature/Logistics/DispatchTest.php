@@ -145,6 +145,42 @@ class DispatchTest extends OrderTestCase
         $this->assertTrue(DriverJobOffer::query()->where('order_id', $order->id)->where('expires_at', '>', now())->exists());
     }
 
+    public function test_a_second_accept_for_the_same_leg_is_rejected_as_a_conflict(): void
+    {
+        $customer = $this->userWithRole(UserRole::Customer);
+        $pickup = $this->addressFor($customer, '27.5000000', '41.5000000');
+        $delivery = $this->addressFor($customer, '27.5100000', '41.5100000');
+        $laundry = Laundry::factory()->create(['lat' => '27.5200000', 'lng' => '41.5200000']);
+        $order = Order::factory()->create([
+            'laundry_id' => $laundry->id,
+            'status' => 'awaiting_pickup_driver',
+            'pickup_address_id' => $pickup->id,
+            'delivery_address_id' => $delivery->id,
+            'pickup_address_snapshot' => ['lat' => '27.5000000', 'lng' => '41.5000000'],
+            'delivery_address_snapshot' => ['lat' => '27.5100000', 'lng' => '41.5100000'],
+        ]);
+        $firstDriver = $this->availableDriver('27.5010000', '41.5010000');
+        $secondDriver = $this->availableDriver('27.5020000', '41.5020000');
+
+        $offers = app(DispatchService::class)->dispatch($order, AssignmentLeg::Pickup);
+        $this->assertCount(2, $offers);
+
+        $firstOffer = $offers->firstWhere('driver_id', $firstDriver->id);
+        $secondOffer = $offers->firstWhere('driver_id', $secondDriver->id);
+
+        $this->actingAs($firstDriver->user)
+            ->postJson("/api/v1/driver/jobs/{$firstOffer->id}/accept")
+            ->assertSuccessful();
+
+        // The second driver's offer was expired by the first accept, and the
+        // leg is now taken — the API must answer 409, never a 500.
+        $this->actingAs($secondDriver->user)
+            ->postJson("/api/v1/driver/jobs/{$secondOffer->id}/accept")
+            ->assertStatus(409);
+
+        $this->assertDatabaseCount('driver_assignments', 1);
+    }
+
     private function availableDriver(string $lat, string $lng): Driver
     {
         $driver = Driver::factory()->create(['status' => 'approved', 'availability' => 'online', 'last_lat' => $lat, 'last_lng' => $lng]);

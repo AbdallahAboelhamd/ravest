@@ -3,6 +3,7 @@
 namespace Modules\Logistics\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Collection;
 use Modules\Logistics\Models\DriverLocation;
 
 class PruneDriverLocations extends Command
@@ -13,7 +14,16 @@ class PruneDriverLocations extends Command
 
     public function handle(): int
     {
-        DriverLocation::query()->where('recorded_at', '<', now()->subDays(7))->delete();
+        $cutoff = now()->subDays(7);
+
+        // Chunked so a large backlog never holds one long write lock, and so
+        // the sweep stays memory-flat as the table grows.
+        DriverLocation::query()
+            ->where('recorded_at', '<', $cutoff)
+            ->orderBy('id')
+            ->chunkById(1000, function (Collection $locations): void {
+                DriverLocation::query()->whereKey($locations->modelKeys())->delete();
+            });
 
         return self::SUCCESS;
     }

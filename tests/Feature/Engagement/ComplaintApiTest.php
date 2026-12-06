@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Engagement;
 
+use Modules\Engagement\Enums\ComplaintStatus;
 use Modules\Engagement\Models\Complaint;
-use Modules\Engagement\Models\Order;
 
 class ComplaintApiTest extends EngagementTestCase
 {
@@ -77,5 +77,64 @@ class ComplaintApiTest extends EngagementTestCase
     public function test_complaint_show_requires_auth(): void
     {
         $this->getJson('/api/v1/customer/complaints/1')->assertUnauthorized();
+    }
+
+    public function test_cannot_open_a_second_open_complaint_for_the_same_order_and_category(): void
+    {
+        $customer = $this->makeCustomer();
+        $order = $this->makeOrder($customer);
+        $payload = ['category' => 'damaged_items', 'description' => 'First report.'];
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/orders/{$order->id}/complaints", $payload)
+            ->assertCreated();
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/orders/{$order->id}/complaints", $payload)
+            ->assertStatus(409);
+
+        $this->assertDatabaseCount('complaints', 1);
+    }
+
+    public function test_a_different_category_can_stay_open_on_the_same_order(): void
+    {
+        $customer = $this->makeCustomer();
+        $order = $this->makeOrder($customer);
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/orders/{$order->id}/complaints", [
+                'category' => 'damaged_items',
+                'description' => 'Torn dress.',
+            ])->assertCreated();
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/orders/{$order->id}/complaints", [
+                'category' => 'late_delivery',
+                'description' => 'Two hours late.',
+            ])->assertCreated();
+
+        $this->assertDatabaseCount('complaints', 2);
+    }
+
+    public function test_the_same_category_can_be_reported_again_after_the_first_is_resolved(): void
+    {
+        $customer = $this->makeCustomer();
+        $order = $this->makeOrder($customer);
+        $payload = ['category' => 'damaged_items', 'description' => 'First report.'];
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/orders/{$order->id}/complaints", $payload)
+            ->assertCreated();
+
+        Complaint::query()->where('order_id', $order->id)->update([
+            'status' => ComplaintStatus::Resolved->value,
+            'resolved_at' => now(),
+        ]);
+
+        $this->actingAs($customer)
+            ->postJson("/api/v1/orders/{$order->id}/complaints", $payload)
+            ->assertCreated();
+
+        $this->assertDatabaseCount('complaints', 2);
     }
 }

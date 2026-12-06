@@ -32,20 +32,32 @@ class ComplaintService
 
     public function open(int $orderId, int $userId, string $category, string $description, array $attachments = []): Complaint
     {
-        $order = Order::query()->findOrFail($orderId);
+        return DB::transaction(function () use ($orderId, $userId, $category, $description, $attachments): Complaint {
+            // Lock the order row so two concurrent submissions serialize here
+            // instead of both passing the open-complaint check.
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
 
-        if ((int) $order->customer_id !== $userId) {
-            throw new RuntimeException('You can only complain about your own orders.');
-        }
+            if ((int) $order->customer_id !== $userId) {
+                throw new RuntimeException('You can only complain about your own orders.');
+            }
 
-        return Complaint::query()->create([
-            'user_id' => $userId,
-            'order_id' => $orderId,
-            'category' => $category,
-            'description' => $description,
-            'attachments' => $attachments,
-            'status' => ComplaintStatus::Pending,
-        ]);
+            $alreadyOpen = Complaint::query()
+                ->where('order_id', $orderId)
+                ->where('category', $category)
+                ->whereIn('status', [ComplaintStatus::Pending, ComplaintStatus::Investigating])
+                ->exists();
+
+            abort_if($alreadyOpen, 409, 'An open complaint already exists for this order and category.');
+
+            return Complaint::query()->create([
+                'user_id' => $userId,
+                'order_id' => $orderId,
+                'category' => $category,
+                'description' => $description,
+                'attachments' => $attachments,
+                'status' => ComplaintStatus::Pending,
+            ]);
+        });
     }
 
     /**

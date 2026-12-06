@@ -11,7 +11,6 @@ use Modules\Admin\Http\Requests\StoreAdminNoteRequest;
 use Modules\Admin\Http\Resources\AdminNoteResource;
 use Modules\Admin\Models\AdminNote;
 use Modules\Orders\Models\Order;
-use RuntimeException;
 
 /** Internal admin memos attached to orders or users (polymorphic). */
 class AdminNoteController extends Controller
@@ -56,7 +55,7 @@ class AdminNoteController extends Controller
         } elseif ($notable instanceof User) {
             abort_unless(auth()->user()->can('users.view'), 403, 'Missing users.view permission.');
         } else {
-            throw new RuntimeException("Unsupported notable type [{$note->notable_type}].");
+            abort(409, 'This note is attached to an unsupported entity type.');
         }
 
         Audit::record('admin_note.deleted', $notable, null, ['note_id' => $note->id]);
