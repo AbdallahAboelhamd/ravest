@@ -6,11 +6,13 @@ use App\Enums\AssignmentLeg;
 use App\Enums\UserRole;
 use App\Support\DistanceProvider;
 use App\Support\DistanceResult;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Modules\Catalog\Models\Laundry;
 use Modules\Logistics\Enums\DriverDocumentType;
 use Modules\Logistics\Events\DriverJobOffered;
 use Modules\Logistics\Models\Driver;
+use Modules\Logistics\Models\DriverAssignment;
 use Modules\Logistics\Models\DriverDocument;
 use Modules\Logistics\Models\DriverJobOffer;
 use Modules\Logistics\Services\DispatchService;
@@ -179,6 +181,52 @@ class DispatchTest extends OrderTestCase
             ->assertStatus(409);
 
         $this->assertDatabaseCount('driver_assignments', 1);
+    }
+
+    public function test_the_unique_index_race_is_reported_as_a_conflict(): void
+    {
+        $customer = $this->userWithRole(UserRole::Customer);
+        $pickup = $this->addressFor($customer, '27.5000000', '41.5000000');
+        $delivery = $this->addressFor($customer, '27.5100000', '41.5100000');
+        $laundry = Laundry::factory()->create(['lat' => '27.5200000', 'lng' => '41.5200000']);
+        $order = Order::factory()->create([
+            'laundry_id' => $laundry->id,
+            'status' => 'awaiting_pickup_driver',
+            'pickup_address_id' => $pickup->id,
+            'delivery_address_id' => $delivery->id,
+            'pickup_address_snapshot' => ['lat' => '27.5000000', 'lng' => '41.5000000'],
+            'delivery_address_snapshot' => ['lat' => '27.5100000', 'lng' => '41.5100000'],
+        ]);
+        $driver = $this->availableDriver('27.5010000', '41.5010000');
+        $offer = DriverJobOffer::factory()->create([
+            'order_id' => $order->id, 'leg' => 'pickup', 'driver_id' => $driver->id,
+            'status' => 'sent', 'expires_at' => now()->addMinutes(5),
+        ]);
+
+        // Simulate a concurrent accept landing between the existence check and
+        // the insert: a competing active assignment appears mid-transaction,
+        // so the unique (order_id, leg, is_active) index — not the guard —
+        // rejects this accept. Without the catch this would surface as a 500.
+        $injected = false;
+        DriverAssignment::creating(function () use (&$injected, $order, $driver): void {
+            if ($injected) {
+                return;
+            }
+            $injected = true;
+            DB::table('driver_assignments')->insert([
+                'order_id' => $order->id, 'driver_id' => $driver->id, 'leg' => 'pickup',
+                'status' => 'assigned', 'is_active' => 1, 'assigned_by' => 'auto',
+                'trip_fee_snapshot' => '0.00', 'assigned_at' => now(),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
+        $this->actingAs($driver->user)
+            ->postJson("/api/v1/driver/jobs/{$offer->id}/accept")
+            ->assertStatus(409);
+
+        // The whole transaction rolled back — including the injected row.
+        $this->assertDatabaseCount('driver_assignments', 0);
     }
 
     private function availableDriver(string $lat, string $lng): Driver

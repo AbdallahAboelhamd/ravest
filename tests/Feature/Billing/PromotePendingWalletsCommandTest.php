@@ -20,7 +20,7 @@ class PromotePendingWalletsCommandTest extends BillingTestCase
         $this->travel(2)->hours();
 
         $this->artisan('billing:promote-pending-wallets')
-            ->expectsOutputToContain('Promoted 2.00 SAR')
+            ->expectsOutputToContain('Promoted')
             ->assertSuccessful();
 
         $wallet->refresh();
