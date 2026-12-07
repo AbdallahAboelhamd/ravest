@@ -7,7 +7,9 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
+use Modules\Identity\Console\PrunePendingRegistrations;
 use Modules\Identity\Policies\AddressPolicy;
 
 class IdentityServiceProvider extends ServiceProvider
@@ -35,5 +37,8 @@ class IdentityServiceProvider extends ServiceProvider
         });
 
         Gate::policy(Address::class, AddressPolicy::class);
+
+        $this->commands([PrunePendingRegistrations::class]);
+        Schedule::command('identity:prune-pending-registrations')->daily();
     }
 }

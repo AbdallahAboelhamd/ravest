@@ -19,7 +19,7 @@ class RegisterRequest extends FormRequest
             'first_name' => ['nullable', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
             'phone' => ['nullable', 'string', 'max:20'],
             'gender' => ['nullable', 'string', Rule::in(['male', 'female'])],
             'locale' => ['nullable', 'string', 'in:ar,en'],

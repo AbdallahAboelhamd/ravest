@@ -50,6 +50,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Admin Session Expiration
+    |--------------------------------------------------------------------------
+    |
+    | Minutes until admin/admin_staff tokens expire — much shorter than the
+    | default so a stolen admin credential has a small blast radius.
+    |
+    */
+
+    'admin_expiration' => env('SANCTUM_ADMIN_EXPIRATION', 1440),
+
+    /*
+    |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------
     |

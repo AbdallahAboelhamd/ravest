@@ -25,6 +25,8 @@ class RequestIdTest extends IdentityTestCase
         $response = $this->postJson('/api/v1/auth/register', [
             'email' => $email,
             'name' => 'Trace Me',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
             'otp_code' => $code,
             'role' => 'customer',
         ])->assertCreated();

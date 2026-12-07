@@ -162,7 +162,11 @@ class AuthController extends Controller
     {
         $user = User::where('email', $request->email)->first();
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        // Always run a hash check — even for unknown emails — so response
+        // timing doesn't reveal whether the account exists.
+        $hash = $user?->password ?? '$2y$12$nRezVvnPXfiOHJdzGhU8.ON3qRsaCM0mRNGyoRpAxxvisENviuKc6';
+
+        if (! $user || ! Hash::check($request->password, $hash)) {
             throw ValidationException::withMessages([
                 'email' => [__('auth.failed')],
             ]);
@@ -175,6 +179,16 @@ class AuthController extends Controller
         }
 
         return $this->tokenResponse($user, 'Login successful.');
+    }
+
+    public function refresh(Request $request): JsonResponse
+    {
+        // Rotate the token before it expires: the current one is revoked and
+        // a fresh token is issued, so a stolen token has a shorter window.
+        $user = $request->user();
+        $user->currentAccessToken()?->delete();
+
+        return $this->tokenResponse($user->fresh(), 'Token refreshed.');
     }
 
     public function logout(Request $request): JsonResponse
@@ -248,7 +262,13 @@ class AuthController extends Controller
 
     private function tokenResponse(User $user, string $message, int $status = 200): JsonResponse
     {
-        $token = $user->createToken('api')->plainTextToken;
+        // Admin sessions get a much shorter lifetime than customer/driver
+        // tokens — a stolen admin token is only useful for hours, not months.
+        $expiresAt = $user->hasAnyRole(['admin', 'admin_staff'])
+            ? now()->addMinutes((int) config('sanctum.admin_expiration', 1440))
+            : null;
+
+        $token = $user->createToken('api', ['*'], $expiresAt)->plainTextToken;
 
         return response()->json([
             'data' => [

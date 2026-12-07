@@ -130,30 +130,6 @@ class PendingRegistrationTest extends IdentityTestCase
         $this->assertSame('Sara Ali', User::where('email', 'pending@example.com')->firstOrFail()->name);
     }
 
-    public function test_passwordless_pending_registration_still_allows_first_time_password_set(): void
-    {
-        [$token] = $this->beginRegistration([
-            'password' => null,
-            'password_confirmation' => null,
-        ]);
-        $code = $this->otpCodeFor('pending@example.com');
-
-        $authToken = $this->postJson('/api/v1/auth/register/confirm', [
-            'registration_token' => $token,
-            'otp_code' => $code,
-        ])->assertCreated()->json('data.token');
-
-        $user = User::where('email', 'pending@example.com')->firstOrFail();
-        $this->assertNull($user->password_set_at);
-
-        $this->withToken($authToken)->putJson('/api/v1/auth/password', [
-            'password' => 'later-secret-1',
-            'password_confirmation' => 'later-secret-1',
-        ])->assertOk();
-
-        $this->assertNotNull($user->fresh()->password_set_at);
-    }
-
     public function test_expired_pending_registration_is_rejected(): void
     {
         [$token] = $this->beginRegistration();
@@ -166,6 +142,28 @@ class PendingRegistrationTest extends IdentityTestCase
         ])->assertUnprocessable();
 
         $this->assertDatabaseMissing('users', ['email' => 'pending@example.com']);
+    }
+
+    public function test_register_is_rate_limited_per_email_and_ip(): void
+    {
+        // otp-send allows 3 register attempts per 15 minutes per (email + IP).
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson('/api/v1/auth/register', [
+                'email' => 'flood@example.com',
+                'first_name' => 'Flood',
+                'password' => 'chosen-secret-1',
+                'password_confirmation' => 'chosen-secret-1',
+                'role' => 'customer',
+            ])->assertCreated();
+        }
+
+        $this->postJson('/api/v1/auth/register', [
+            'email' => 'flood@example.com',
+            'first_name' => 'Flood',
+            'password' => 'chosen-secret-1',
+            'password_confirmation' => 'chosen-secret-1',
+            'role' => 'customer',
+        ])->assertStatus(429);
     }
 
     public function test_pending_payload_never_stores_the_plaintext_password(): void

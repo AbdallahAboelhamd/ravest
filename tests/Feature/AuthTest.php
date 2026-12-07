@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRole;
 use App\Models\OtpCode;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Sanctum\PersonalAccessToken;
 use Modules\Identity\Mail\OtpCodeMail;
+use Spatie\Permission\Models\Role;
 
 class AuthTest extends IdentityTestCase
 {
@@ -174,5 +177,55 @@ class AuthTest extends IdentityTestCase
         $this->app['auth']->forgetGuards();
 
         $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function test_refresh_rotates_the_token_and_kills_the_old_one(): void
+    {
+        $user = $this->makeUser();
+        $oldToken = $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'password123',
+        ])->assertOk()->json('data.token');
+
+        $newToken = $this->withToken($oldToken)
+            ->postJson('/api/v1/auth/refresh')
+            ->assertOk()
+            ->json('data.token');
+
+        $this->assertNotSame($oldToken, $newToken);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($oldToken)->getJson('/api/v1/auth/me')->assertUnauthorized();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($newToken)->getJson('/api/v1/auth/me')->assertOk();
+    }
+
+    public function test_admin_tokens_expire_much_sooner_than_customer_tokens(): void
+    {
+        $admin = $this->makeUser();
+        $admin->assignRole(Role::findOrCreate(UserRole::Admin->value, 'web'));
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $admin->email,
+            'password' => 'password123',
+        ])->assertOk();
+
+        $adminToken = PersonalAccessToken::query()->latest('id')->firstOrFail();
+        $this->assertNotNull($adminToken->expires_at);
+        $this->assertEqualsWithDelta(
+            now()->addMinutes(1440)->timestamp,
+            $adminToken->expires_at->timestamp,
+            120,
+        );
+
+        $customer = $this->makeUser();
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $customer->email,
+            'password' => 'password123',
+        ])->assertOk();
+
+        // Customer tokens rely on the global 90-day expiry — no per-token cap.
+        $this->assertNull(PersonalAccessToken::query()->latest('id')->firstOrFail()->expires_at);
     }
 }

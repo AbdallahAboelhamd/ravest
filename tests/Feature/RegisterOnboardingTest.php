@@ -7,53 +7,51 @@ use Illuminate\Support\Facades\Hash;
 
 class RegisterOnboardingTest extends IdentityTestCase
 {
-    public function test_register_without_a_password_creates_an_account_with_a_random_one(): void
+    private function registerPayload(string $email, array $overrides = []): array
+    {
+        return array_merge([
+            'email' => $email,
+            'first_name' => 'Mona',
+            'last_name' => 'Ali',
+            'password' => 'chosen-secret-1',
+            'password_confirmation' => 'chosen-secret-1',
+            'role' => 'customer',
+        ], $overrides);
+    }
+
+    public function test_register_requires_a_password(): void
+    {
+        $email = 'nopassword@example.com';
+        $code = $this->otpCodeFor($email);
+
+        $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
+            'otp_code' => $code,
+            'password' => null,
+            'password_confirmation' => null,
+        ]))->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+        $this->assertDatabaseMissing('pending_registrations', ['email' => $email]);
+    }
+
+    public function test_register_with_valid_otp_and_password_creates_a_verified_account(): void
     {
         $email = 'onboarding@example.com';
         $code = $this->otpCodeFor($email);
 
-        $response = $this->postJson('/api/v1/auth/register', [
-            'email' => $email,
-            'first_name' => 'Mona',
-            'last_name' => 'Ali',
+        $response = $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
             'otp_code' => $code,
-            'role' => 'customer',
-        ])->assertCreated();
+        ]))->assertCreated();
 
         $user = User::where('email', $email)->firstOrFail();
 
         $this->assertSame('Mona Ali', $user->name);
-        $this->assertNotEmpty($user->password);
-        $this->assertFalse(Hash::check('', $user->password));
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertNotNull($user->password_set_at);
+        $this->assertTrue(Hash::check('chosen-secret-1', $user->password));
         $this->assertNotEmpty($response->json('data.token'));
         $this->assertTrue($user->hasRole('customer'));
-    }
-
-    public function test_passwordless_account_can_set_a_password_and_then_log_in(): void
-    {
-        $email = 'setpassword@example.com';
-        $code = $this->otpCodeFor($email);
-
-        $token = $this->postJson('/api/v1/auth/register', [
-            'email' => $email,
-            'first_name' => 'Omar',
-            'last_name' => 'Hassan',
-            'otp_code' => $code,
-            'role' => 'customer',
-        ])->assertCreated()->json('data.token');
-
-        $this->withToken($token)->putJson('/api/v1/auth/password', [
-            'password' => 'chosen-secret-1',
-            'password_confirmation' => 'chosen-secret-1',
-        ])->assertOk();
-
-        $this->app['auth']->forgetGuards();
-
-        $this->postJson('/api/v1/auth/login', [
-            'email' => $email,
-            'password' => 'chosen-secret-1',
-        ])->assertOk()
-            ->assertJsonStructure(['data' => ['token']]);
     }
 
     public function test_register_requires_a_name_or_both_name_parts(): void
@@ -61,11 +59,12 @@ class RegisterOnboardingTest extends IdentityTestCase
         $email = 'noname@example.com';
         $code = $this->otpCodeFor($email);
 
-        $this->postJson('/api/v1/auth/register', [
-            'email' => $email,
+        $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
             'otp_code' => $code,
-            'role' => 'customer',
-        ])->assertUnprocessable()
+            'name' => null,
+            'first_name' => null,
+            'last_name' => null,
+        ]))->assertUnprocessable()
             ->assertJsonValidationErrors('name');
 
         $this->assertDatabaseMissing('users', ['email' => $email]);
@@ -76,14 +75,12 @@ class RegisterOnboardingTest extends IdentityTestCase
         $email = 'firstonly@example.com';
         $code = $this->otpCodeFor($email);
 
-        $this->postJson('/api/v1/auth/register', [
-            'email' => $email,
-            'first_name' => 'Salma',
+        $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
             'otp_code' => $code,
-            'role' => 'customer',
-        ])->assertCreated();
+            'last_name' => null,
+        ]))->assertCreated();
 
-        $this->assertSame('Salma', User::where('email', $email)->firstOrFail()->name);
+        $this->assertSame('Mona', User::where('email', $email)->firstOrFail()->name);
     }
 
     public function test_register_ignores_a_blank_name_when_name_parts_are_present(): void
@@ -91,14 +88,12 @@ class RegisterOnboardingTest extends IdentityTestCase
         $email = 'blankname@example.com';
         $code = $this->otpCodeFor($email);
 
-        $this->postJson('/api/v1/auth/register', [
-            'email' => $email,
+        $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
+            'otp_code' => $code,
             'name' => '',
             'first_name' => 'Yara',
             'last_name' => 'Mahmoud',
-            'otp_code' => $code,
-            'role' => 'customer',
-        ])->assertCreated();
+        ]))->assertCreated();
 
         $this->assertSame('Yara Mahmoud', User::where('email', $email)->firstOrFail()->name);
     }
@@ -108,13 +103,13 @@ class RegisterOnboardingTest extends IdentityTestCase
         $email = 'gender@example.com';
         $code = $this->otpCodeFor($email);
 
-        $this->postJson('/api/v1/auth/register', [
-            'email' => $email,
-            'name' => 'Nour',
-            'gender' => 'female',
+        $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
             'otp_code' => $code,
-            'role' => 'customer',
-        ])->assertCreated();
+            'name' => 'Nour',
+            'first_name' => null,
+            'last_name' => null,
+            'gender' => 'female',
+        ]))->assertCreated();
 
         $this->assertSame('female', User::where('email', $email)->firstOrFail()->gender);
     }
@@ -124,13 +119,13 @@ class RegisterOnboardingTest extends IdentityTestCase
         $email = 'badgender@example.com';
         $code = $this->otpCodeFor($email);
 
-        $this->postJson('/api/v1/auth/register', [
-            'email' => $email,
-            'name' => 'Nour',
-            'gender' => 'unknown',
+        $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
             'otp_code' => $code,
-            'role' => 'customer',
-        ])->assertUnprocessable()
+            'name' => 'Nour',
+            'first_name' => null,
+            'last_name' => null,
+            'gender' => 'unknown',
+        ]))->assertUnprocessable()
             ->assertJsonValidationErrors('gender');
 
         $this->assertDatabaseMissing('users', ['email' => $email]);
