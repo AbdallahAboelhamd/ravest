@@ -118,4 +118,22 @@ class ComplaintsQueueTest extends AdminTestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'complaint.rejected', 'subject_id' => $complaint->id]);
         $this->assertSame(ComplaintStatus::Rejected, $complaint->refresh()->status);
     }
+
+    public function test_admin_staff_cannot_refund_through_a_complaint(): void
+    {
+        $customer = $this->userWithRole(UserRole::Customer);
+        $order = OrderFactory::new()->create(['customer_id' => $customer->id]);
+        $complaint = app(ComplaintService::class)->open($order->id, $customer->id, 'damaged_items', 'Torn.');
+
+        // complaints.manage alone must not move money — orders.refund required.
+        $staff = $this->userWithPermission(UserRole::AdminStaff, 'complaints.manage');
+
+        $this->actingAs($staff)
+            ->patchJson("/api/v1/admin/complaints/{$complaint->id}/resolve", [
+                'resolution' => 'Refund.',
+                'liability' => 'laundry',
+                'refund_amount' => '1.00',
+            ])
+            ->assertForbidden();
+    }
 }

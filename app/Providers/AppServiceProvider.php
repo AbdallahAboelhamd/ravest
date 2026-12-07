@@ -34,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Fail fast: the fake gateway marks payments 'paid' without moving
+        // money — it must never be the active gateway in production.
+        if ($this->app->isProduction() && config('payments.gateway') === 'fake') {
+            throw new \LogicException('PAYMENT_GATEWAY=fake is not allowed in production.');
+        }
+
         // Brevo Transactional Email API — HTTPS, no IP whitelist required.
         Mail::extend('brevo', fn () => new BrevoApiTransport(config('services.brevo.key')));
 

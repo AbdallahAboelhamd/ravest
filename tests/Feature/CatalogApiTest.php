@@ -313,4 +313,28 @@ class CatalogApiTest extends TestCase
 
         return $user;
     }
+
+    public function test_reactivating_laundry_does_not_unban_a_fraud_suspended_owner(): void
+    {
+        $admin = $this->userWithPermission(UserRole::Admin, 'laundries.manage');
+        $owner = $this->userWithRole(UserRole::Laundry);
+        // Owner was banned for fraud BEFORE the laundry was suspended.
+        $owner->update(['status' => 'suspended']);
+        $staffUser = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id, 'status' => 'approved', 'is_open' => true]);
+        LaundryStaff::factory()->create(['laundry_id' => $laundry->id, 'user_id' => $staffUser->id]);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/suspend", ['reason' => 'complaints'])
+            ->assertOk();
+
+        // Reactivate — the fraud ban must survive.
+        $this->actingAs($admin)
+            ->patchJson("/api/v1/admin/laundries/{$laundry->id}/reactivate")
+            ->assertOk();
+
+        $this->assertSame('suspended', $owner->fresh()->status);
+        $this->assertNull($owner->fresh()->suspended_laundry_id);
+        $this->assertSame('active', $staffUser->fresh()->status);
+    }
 }

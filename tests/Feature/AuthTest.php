@@ -236,4 +236,24 @@ class AuthTest extends IdentityTestCase
             'purpose' => 'verify_email',
         ])->assertUnprocessable();
     }
+
+    public function test_login_throttle_cannot_be_bypassed_by_spoofed_forwarded_for(): void
+    {
+        // Different emails + rotating XFF — if proxies were trusted blindly,
+        // each attempt would look like a new IP and never hit the limit.
+        for ($i = 0; $i < 5; $i++) {
+            $this->withHeader('X-Forwarded-For', "10.9.9.{$i}")
+                ->postJson('/api/v1/auth/login', [
+                    'email' => "user{$i}@example.com",
+                    'password' => 'wrong-password',
+                ]);
+        }
+
+        $this->withHeader('X-Forwarded-For', '10.9.9.99')
+            ->postJson('/api/v1/auth/login', [
+                'email' => 'user99@example.com',
+                'password' => 'wrong-password',
+            ])
+            ->assertStatus(429);
+    }
 }

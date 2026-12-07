@@ -27,4 +27,44 @@ class StoreLaundryStaffRequest extends FormRequest
             'permissions.*' => ['string', Rule::in(self::STAFF_PERMISSIONS)],
         ];
     }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            $input = $this->all();
+            if (! array_key_exists('permissions', $input)) {
+                return;
+            }
+
+            $laundry = Laundry::query()->find($this->input('laundry_id'));
+            $isOwner = $laundry !== null && $laundry->owner_id === $this->user()?->id;
+
+            // The actor's own staff row: permissions === null means "all".
+            $actorStaff = $laundry?->staff()->where('user_id', $this->user()?->id)->first();
+            $actorHasAll = $isOwner || ($actorStaff !== null && $actorStaff->permissions === null);
+
+            $granted = $input['permissions'];
+
+            // Explicit null = "all permissions" — only a full-permission actor.
+            if ($granted === null) {
+                if (! $actorHasAll) {
+                    $validator->errors()->add('permissions',
+                        'Only the owner or a full-permission staff member can grant all permissions.');
+                }
+
+                return;
+            }
+
+            // You cannot grant permissions you do not hold yourself — this
+            // blocks the alt-account escalation where staff.manage was used
+            // to mint a second account with every permission.
+            if (! $actorHasAll && is_array($granted)) {
+                $held = $actorStaff->permissions ?? [];
+                if (array_diff($granted, $held) !== []) {
+                    $validator->errors()->add('permissions',
+                        'You cannot grant permissions you do not have.');
+                }
+            }
+        });
+    }
 }

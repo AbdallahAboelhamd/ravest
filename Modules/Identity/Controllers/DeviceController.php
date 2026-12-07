@@ -3,6 +3,7 @@
 namespace Modules\Identity\Controllers;
 
 use App\Models\Device;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Identity\Http\Requests\DeviceRequest;
@@ -19,14 +20,20 @@ class DeviceController extends Controller
         abort_if($existing !== null && $existing->user_id !== $request->user()->id, 409,
             'This device token is already registered to another account.');
 
-        $device = Device::updateOrCreate(
-            ['user_id' => $request->user()->id, 'fcm_token' => $request->fcm_token],
-            [
-                'platform' => $request->platform,
-                'device_id' => $request->device_id,
-                'last_used_at' => now(),
-            ],
-        );
+        try {
+            $device = Device::updateOrCreate(
+                ['user_id' => $request->user()->id, 'fcm_token' => $request->fcm_token],
+                [
+                    'platform' => $request->platform,
+                    'device_id' => $request->device_id,
+                    'last_used_at' => now(),
+                ],
+            );
+        } catch (QueryException) {
+            // Two concurrent registrations of the same token race past the
+            // pre-check — the unique index wins, report it as a conflict.
+            abort(409, 'This device token is already registered to another account.');
+        }
 
         return response()->json(['data' => new DeviceResource($device)], 201);
     }

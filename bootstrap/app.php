@@ -23,8 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('api', EnsureUserIsActive::class);
 
         // Behind a load balancer / reverse proxy the real client IP lives in
-        // X-Forwarded-For — without this every throttle collapses to one key.
-        $middleware->trustProxies(at: '*');
+        // X-Forwarded-For. Trust ONLY the proxies listed in TRUSTED_PROXIES —
+        // '*' would let any direct client spoof XFF and bypass every throttle.
+        $middleware->trustProxies(at: array_values(array_filter(array_map(
+            'trim', explode(',', (string) env('TRUSTED_PROXIES', ''))
+        ))));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

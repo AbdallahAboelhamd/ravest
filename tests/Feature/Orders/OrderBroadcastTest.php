@@ -136,4 +136,23 @@ class OrderBroadcastTest extends OrderTestCase
 
         Event::assertDispatched(DriverLocationUpdated::class, fn (DriverLocationUpdated $event): bool => $event->orderId === $order->id && $event->leg === 'pickup');
     }
+
+    public function test_driver_with_inactive_assignment_cannot_authorize(): void
+    {
+        $order = Order::factory()->create();
+        $driverUser = $this->userWithRole(UserRole::Driver);
+        $driver = Driver::factory()->create(['user_id' => $driverUser->id]);
+        DriverAssignment::factory()->create([
+            'order_id' => $order->id,
+            'driver_id' => $driver->id,
+            'is_active' => 0,
+        ]);
+
+        $this->actingAs($driverUser)
+            ->postJson('/api/broadcasting/auth', [
+                'socket_id' => '1234.5678',
+                'channel_name' => "private-order.{$order->id}",
+            ])
+            ->assertForbidden();
+    }
 }

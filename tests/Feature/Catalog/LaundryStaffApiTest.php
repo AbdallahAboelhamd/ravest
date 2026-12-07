@@ -122,4 +122,30 @@ class LaundryStaffApiTest extends TestCase
 
         $this->assertDatabaseHas('laundry_staff', ['id' => $id, 'permissions' => json_encode(['staff.manage'])]);
     }
+
+    public function test_staff_cannot_grant_permissions_they_do_not_hold(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $member = $this->userWithRole(UserRole::Laundry);
+        $newStaff = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+
+        // Member can manage staff but only holds staff.manage.
+        $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $member->id,
+            'role' => 'staff', 'permissions' => ['staff.manage'],
+        ])->assertCreated();
+
+        // Granting orders.manage (which member lacks) is rejected.
+        $this->actingAs($member)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $newStaff->id,
+            'role' => 'staff', 'permissions' => ['orders.manage'],
+        ])->assertUnprocessable();
+
+        // Granting staff.manage (which member holds) is allowed.
+        $this->actingAs($member)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $newStaff->id,
+            'role' => 'staff', 'permissions' => ['staff.manage'],
+        ])->assertCreated();
+    }
 }

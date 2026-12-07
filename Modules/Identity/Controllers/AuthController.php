@@ -195,6 +195,14 @@ class AuthController extends Controller
     {
         $request->user()->currentAccessToken()?->delete();
 
+        // If the client identifies its device, release the FCM registration so
+        // another account on this device can register without hitting the
+        // cross-account 409 guard.
+        $deviceId = $request->input('device_id');
+        if (is_string($deviceId) && $deviceId !== '') {
+            $request->user()->devices()->where('device_id', $deviceId)->delete();
+        }
+
         return response()->json(['data' => ['message' => 'Logged out.']]);
     }
 

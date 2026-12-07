@@ -4,6 +4,7 @@ namespace Modules\Catalog\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Modules\Catalog\Models\LaundryStaff;
 
 class UpdateLaundryStaffRequest extends FormRequest
 {
@@ -29,5 +30,42 @@ class UpdateLaundryStaffRequest extends FormRequest
             'permissions' => ['sometimes', 'nullable', 'array'],
             'permissions.*' => ['string', Rule::in(self::STAFF_PERMISSIONS)],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            $input = $this->all();
+            if (! array_key_exists('permissions', $input)) {
+                return;
+            }
+
+            /** @var LaundryStaff $staff */
+            $staff = $this->route('staff');
+            $laundry = $staff?->laundry;
+            $isOwner = $laundry !== null && $laundry->owner_id === $this->user()?->id;
+
+            $actorStaff = $laundry?->staff()->where('user_id', $this->user()?->id)->first();
+            $actorHasAll = $isOwner || ($actorStaff !== null && $actorStaff->permissions === null);
+
+            $granted = $input['permissions'];
+
+            if ($granted === null) {
+                if (! $actorHasAll) {
+                    $validator->errors()->add('permissions',
+                        'Only the owner or a full-permission staff member can grant all permissions.');
+                }
+
+                return;
+            }
+
+            if (! $actorHasAll && is_array($granted)) {
+                $held = $actorStaff->permissions ?? [];
+                if (array_diff($granted, $held) !== []) {
+                    $validator->errors()->add('permissions',
+                        'You cannot grant permissions you do not have.');
+                }
+            }
+        });
     }
 }

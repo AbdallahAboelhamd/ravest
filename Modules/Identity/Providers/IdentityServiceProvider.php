@@ -31,9 +31,14 @@ class IdentityServiceProvider extends ServiceProvider
             ];
         });
 
-        // Login: 5 attempts per minute per IP — docs/conventions.md
+        // Login: 5 attempts per minute per IP *and* per email — the email key
+        // survives IP rotation (botnets) while the IP key survives password
+        // spraying across many accounts.
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip());
+            return [
+                Limit::perMinute(5)->by($request->ip()),
+                Limit::perMinute(5)->by('email:'.strtolower((string) $request->input('email'))),
+            ];
         });
 
         Gate::policy(Address::class, AddressPolicy::class);

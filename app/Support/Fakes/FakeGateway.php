@@ -19,6 +19,8 @@ class FakeGateway implements PaymentGateway
 
     public function createCharge(ChargeRequest $request): GatewayCharge
     {
+        $this->assertFakeAllowed();
+
         return new GatewayCharge(
             gatewayRef: 'fake-'.$request->paymentId.'-'.bin2hex(random_bytes(4)),
             status: 'paid',
@@ -28,6 +30,8 @@ class FakeGateway implements PaymentGateway
 
     public function refund(string $gatewayRef, Money $amount): GatewayRefund
     {
+        $this->assertFakeAllowed();
+
         return new GatewayRefund(gatewayRef: 'fake-refund-'.$gatewayRef, status: 'refunded');
     }
 
@@ -48,5 +52,16 @@ class FakeGateway implements PaymentGateway
             amount: $request->input('amount') !== null ? Money::of((string) $request->input('amount')) : null,
             payload: $request->all(),
         );
+    }
+
+    /**
+     * The fake gateway marks charges 'paid' without moving money — it must
+     * never run outside local/testing, even if PAYMENT_GATEWAY is misconfigured.
+     */
+    private function assertFakeAllowed(): void
+    {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \LogicException('The fake payment gateway is disabled outside local/testing.');
+        }
     }
 }
