@@ -17,10 +17,11 @@ class OtpController extends Controller
         $purpose = $request->purpose;
 
         // Don't leak whether the email is registered — but block 'register'
-        // OTPs for emails that already have an account, and vice versa.
+        // OTPs for emails that already have an account, and 'reset_password'
+        // OTPs for emails that don't.
         $exists = User::where('email', $email)->exists();
 
-        if (($purpose === 'register' && $exists) || (in_array($purpose, ['reset_password', 'login'], true) && ! $exists)) {
+        if (($purpose === 'register' && $exists) || ($purpose === 'reset_password' && ! $exists)) {
             return response()->json([
                 'data' => ['message' => __('auth.otp_sent')],
             ]);

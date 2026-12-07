@@ -228,4 +228,12 @@ class AuthTest extends IdentityTestCase
         // Customer tokens rely on the global 90-day expiry — no per-token cap.
         $this->assertNull(PersonalAccessToken::query()->latest('id')->firstOrFail()->expires_at);
     }
+
+    public function test_otp_send_rejects_unknown_purpose(): void
+    {
+        $this->postJson('/api/v1/auth/otp/send', [
+            'email' => 'someone@example.com',
+            'purpose' => 'verify_email',
+        ])->assertUnprocessable();
+    }
 }

@@ -33,9 +33,10 @@ class FakeGateway implements PaymentGateway
 
     public function verifyWebhook(Request $request): bool
     {
-        // The fake gateway must never accept webhooks in production —
-        // forged "payment confirmed" events would grant free orders.
-        return ! app()->isProduction();
+        // The fake gateway must never accept webhooks outside local/testing —
+        // a forged "payment confirmed" event would grant free orders. A public
+        // staging box running APP_ENV=production is covered by this check.
+        return app()->environment(['local', 'testing']);
     }
 
     public function parseWebhook(Request $request): GatewayEvent

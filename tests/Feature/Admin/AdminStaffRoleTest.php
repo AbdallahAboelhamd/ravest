@@ -57,4 +57,32 @@ class AdminStaffRoleTest extends AdminTestCase
             'city' => 'Riyadh', 'district' => 'Olaya',
         ])->assertForbidden();
     }
+
+    public function test_admin_staff_cannot_suspend_an_admin_or_themselves(): void
+    {
+        $staff = $this->userWithPermission(UserRole::AdminStaff, 'users.suspend');
+        $admin = $this->userWithRole(UserRole::Admin);
+
+        $this->actingAs($staff)->patchJson("/api/v1/admin/users/{$admin->id}/status", [
+            'status' => 'suspended', 'reason' => 'test',
+        ])->assertForbidden();
+
+        $this->actingAs($staff)->patchJson("/api/v1/admin/users/{$staff->id}/status", [
+            'status' => 'suspended', 'reason' => 'test',
+        ])->assertForbidden();
+
+        $this->assertSame('active', $admin->fresh()->status);
+    }
+
+    public function test_admin_can_suspend_admin_staff(): void
+    {
+        $admin = $this->userWithRole(UserRole::Admin);
+        $staff = $this->userWithRole(UserRole::AdminStaff);
+
+        $this->actingAs($admin)->patchJson("/api/v1/admin/users/{$staff->id}/status", [
+            'status' => 'suspended', 'reason' => 'test',
+        ])->assertOk();
+
+        $this->assertSame('suspended', $staff->fresh()->status);
+    }
 }

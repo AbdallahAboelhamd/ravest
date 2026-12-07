@@ -21,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Suspended users keep valid tokens — enforce status on every API call.
         $middleware->prependToGroup('api', AssignRequestId::class);
         $middleware->appendToGroup('api', EnsureUserIsActive::class);
+
+        // Behind a load balancer / reverse proxy the real client IP lives in
+        // X-Forwarded-For — without this every throttle collapses to one key.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

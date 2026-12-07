@@ -60,6 +60,12 @@ class UserAdminController extends Controller
 
     public function updateStatus(UpdateUserStatusRequest $request, User $user): AdminUserResource
     {
+        // Nobody suspends themselves, and only a full admin can suspend an
+        // admin account — otherwise admin_staff could lock out the whole panel.
+        abort_if($user->id === $request->user()->id, 403, 'You cannot change your own status.');
+        abort_if($user->hasAnyRole(['admin', 'admin_staff'])
+            && ! $request->user()->hasRole('admin'), 403, 'Only an admin can suspend an admin account.');
+
         $old = ['status' => $user->status];
 
         $user->status = $request->validated('status');

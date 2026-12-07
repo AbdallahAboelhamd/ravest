@@ -41,6 +41,11 @@ class ComplaintAdminController extends Controller
 
         $refundAmount = Money::of((string) ($request->validated('refund_amount') ?? '0'));
 
+        // A complaint refund moves money — it needs the dedicated refund
+        // permission, not just complaints.manage (separation of duties).
+        abort_if(! $refundAmount->isZero() && ! $request->user()->can('orders.refund'), 403,
+            'Refunding requires the orders.refund permission.');
+
         try {
             $resolved = $this->complaints->resolve(
                 $complaint->id,

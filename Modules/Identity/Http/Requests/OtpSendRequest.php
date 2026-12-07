@@ -15,7 +15,7 @@ class OtpSendRequest extends FormRequest
     {
         return [
             'email' => ['required', 'email', 'max:255'],
-            'purpose' => ['required', 'string', 'in:register,reset_password,verify_email'],
+            'purpose' => ['required', 'string', 'in:register,reset_password'],
         ];
     }
 }

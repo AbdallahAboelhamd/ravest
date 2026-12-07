@@ -11,7 +11,15 @@ class UpdateLaundryStaffRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->can('manage', $this->route('staff')) ?? false;
+        $staff = $this->route('staff');
+
+        // Staff may manage others but never edit their own record — otherwise
+        // a staff.manage holder could grant themselves permissions=null (all).
+        if ($staff !== null && (int) $staff->user_id === (int) $this->user()?->id) {
+            return false;
+        }
+
+        return $this->user()?->can('manage', $staff) ?? false;
     }
 
     public function rules(): array

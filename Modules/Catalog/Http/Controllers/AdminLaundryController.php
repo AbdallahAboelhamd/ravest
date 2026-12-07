@@ -147,6 +147,15 @@ class AdminLaundryController extends Controller
     private function setUserStatus(Laundry $laundry, string $status): void
     {
         $userIds = $laundry->staff()->pluck('user_id')->push($laundry->owner_id)->unique();
-        User::query()->whereIn('id', $userIds)->update(['status' => $status]);
+
+        if ($status === 'suspended') {
+            // Only freeze currently-active accounts and tag them, so a later
+            // fraud/abuse suspension is never silently undone by reactivation.
+            User::query()->whereIn('id', $userIds)->where('status', 'active')
+                ->update(['status' => 'suspended', 'suspended_laundry_id' => $laundry->id]);
+        } else {
+            User::query()->whereIn('id', $userIds)->where('suspended_laundry_id', $laundry->id)
+                ->update(['status' => 'active', 'suspended_laundry_id' => null]);
+        }
     }
 }

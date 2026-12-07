@@ -31,7 +31,7 @@ class DriverDocumentController extends Controller
         $store = function ($upload, string $suffix) use ($driver, $request): string {
             return $upload->storeAs(
                 "driver-documents/{$driver->id}",
-                $request->validated('type').'-'.$suffix.'-'.bin2hex(random_bytes(8)).'.'.$upload->getClientOriginalExtension(),
+                $request->validated('type').'-'.$suffix.'-'.bin2hex(random_bytes(8)).'.'.$upload->extension(),
                 'local',
             );
         };

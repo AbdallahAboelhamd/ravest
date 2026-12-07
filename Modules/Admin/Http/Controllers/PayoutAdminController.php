@@ -43,11 +43,21 @@ class PayoutAdminController extends Controller
                 fputcsv($out, [
                     $p->id, $p->payee_type, $p->payee_id, $p->amount, $p->currency, $p->status->value,
                     $p->requested_at?->toDateTimeString(), $p->processed_at?->toDateTimeString(),
-                    $p->reference, $p->failure_reason, $p->batch_reference,
+                    $this->csvSafe($p->reference), $this->csvSafe($p->failure_reason), $this->csvSafe($p->batch_reference),
                 ]);
             }
             fclose($out);
         }, 'payouts-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /** Neutralize spreadsheet formula injection (=, +, -, @, tab, CR). */
+    private function csvSafe(mixed $value): string
+    {
+        $value = (string) $value;
+
+        return $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)
+            ? "'".$value
+            : $value;
     }
 
     /**

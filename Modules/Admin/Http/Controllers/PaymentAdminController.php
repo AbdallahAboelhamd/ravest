@@ -124,13 +124,23 @@ class PaymentAdminController extends Controller
             fputcsv($out, ['id', 'order_number', 'type', 'gateway', 'gateway_ref', 'amount', 'refunded_amount', 'currency', 'status', 'paid_at', 'created_at']);
             foreach ($payments as $p) {
                 fputcsv($out, [
-                    $p->id, $p->order?->order_number, $p->type->value, $p->gateway, $p->gateway_ref,
+                    $p->id, $this->csvSafe($p->order?->order_number), $p->type->value, $p->gateway, $this->csvSafe($p->gateway_ref),
                     $p->amount, $p->refunded_amount, $p->currency, $p->status->value,
                     $p->paid_at?->toDateTimeString(), $p->created_at?->toDateTimeString(),
                 ]);
             }
             fclose($out);
         }, 'payments-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /** Neutralize spreadsheet formula injection (=, +, -, @, tab, CR). */
+    private function csvSafe(mixed $value): string
+    {
+        $value = (string) $value;
+
+        return $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)
+            ? "'".$value
+            : $value;
     }
 
     /** Webhook event log — for spotting failed/unprocessed gateway callbacks. */

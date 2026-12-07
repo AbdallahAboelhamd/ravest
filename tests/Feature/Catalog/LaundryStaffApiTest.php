@@ -104,4 +104,22 @@ class LaundryStaffApiTest extends TestCase
             'laundry_id' => $laundry->id, 'user_id' => $staffUser->id,
         ])->assertForbidden();
     }
+
+    public function test_staff_cannot_edit_their_own_permissions(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $member = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+
+        $id = $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $member->id,
+            'role' => 'staff', 'permissions' => ['staff.manage'],
+        ])->assertCreated()->json('data.id');
+
+        $this->actingAs($member)->patchJson("/api/v1/laundry/staff/{$id}", [
+            'permissions' => null,
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('laundry_staff', ['id' => $id, 'permissions' => json_encode(['staff.manage'])]);
+    }
 }

@@ -39,7 +39,9 @@ Broadcast::channel('order.{orderId}', function ($user, string $orderId) {
 
     $isAssignedDriver = Driver::query()
         ->where('user_id', $user->id)
-        ->whereHas('assignments', fn ($query) => $query->where('order_id', $order->id))
+        ->whereHas('assignments', fn ($query) => $query
+            ->where('order_id', $order->id)
+            ->where('is_active', 1))
         ->exists();
 
     if ($isAssignedDriver) {

@@ -12,10 +12,16 @@ class DeviceController extends Controller
 {
     public function store(DeviceRequest $request): JsonResponse
     {
+        // An FCM token belongs to the physical device — if it is already
+        // registered to another account, refuse the rebind instead of
+        // silently hijacking that account's push notifications.
+        $existing = Device::where('fcm_token', $request->fcm_token)->first();
+        abort_if($existing !== null && $existing->user_id !== $request->user()->id, 409,
+            'This device token is already registered to another account.');
+
         $device = Device::updateOrCreate(
-            ['fcm_token' => $request->fcm_token],
+            ['user_id' => $request->user()->id, 'fcm_token' => $request->fcm_token],
             [
-                'user_id' => $request->user()->id,
                 'platform' => $request->platform,
                 'device_id' => $request->device_id,
                 'last_used_at' => now(),
