@@ -19,10 +19,14 @@ class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // OTP send: 3 per 15 minutes per (email + IP) — docs/conventions.md
+        // OTP send: 3 per 15 minutes per (email + IP), plus a per-IP ceiling
+        // so rotating emails can't flood the mail provider — docs/conventions.md
         RateLimiter::for('otp-send', function (Request $request) {
-            return Limit::perMinutes(15, 3)
-                ->by(strtolower((string) $request->input('email')).'|'.$request->ip());
+            return [
+                Limit::perMinutes(15, 3)
+                    ->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
+                Limit::perMinutes(15, 60)->by($request->ip()),
+            ];
         });
 
         // Login: 5 attempts per minute per IP — docs/conventions.md

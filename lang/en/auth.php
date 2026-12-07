@@ -6,5 +6,6 @@ return [
     'failed' => 'These credentials do not match our records.',
     'account_disabled' => 'This account is not active.',
     'reset_link_sent' => 'If the account exists, a reset code has been sent.',
+    'registration_expired' => 'The registration session expired. Please start again.',
     'password_reset_done' => 'Password has been reset.',
 ];

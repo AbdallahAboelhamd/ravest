@@ -2,6 +2,7 @@
 
 namespace Modules\Identity\Controllers;
 
+use App\Models\PendingRegistration;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
+use Modules\Identity\Http\Requests\ConfirmRegistrationRequest;
 use Modules\Identity\Http\Requests\LoginRequest;
 use Modules\Identity\Http\Requests\RegisterRequest;
 use Modules\Identity\Http\Requests\UpdatePasswordRequest;
@@ -25,47 +27,135 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $verified = $request->otp_code !== null;
-
-        if ($verified) {
-            $this->otp->verify($request->email, 'register', $request->otp_code);
+        // Deferred flow (app screens): the payload waits in
+        // pending_registrations and an OTP is sent — NO users row and NO
+        // Sanctum token exist until POST /auth/register/confirm proves the
+        // email. This prevents email pre-hijacking and throwaway accounts.
+        if ($request->otp_code === null) {
+            return $this->beginRegistration($request);
         }
 
-        $user = DB::transaction(function () use ($request, $verified) {
-            $name = $request->name ?? trim(trim((string) $request->first_name).' '.trim((string) $request->last_name));
+        // Inline-OTP clients prove the email up front, so the account can be
+        // created verified in a single call.
+        $this->otp->verify($request->email, 'register', $request->otp_code);
 
-            $user = User::create([
-                'name' => $name,
-                'email' => $request->email,
-                'phone' => $request->phone,
-                'gender' => $request->gender,
-                // Password is set on a later screen in the app flow — a random
-                // hash keeps the NOT NULL column while blocking password login
-                // until the user sets one via PUT auth/password.
-                'password' => $request->password !== null
-                    ? $request->password
-                    : Str::random(40),
-                'password_set_at' => $request->password !== null ? now() : null,
-                'locale' => $request->locale ?? 'ar',
-                'status' => 'active',
-                'email_verified_at' => $verified ? now() : null,
-            ]);
-            $user->assignRole($request->validated('role'));
-            if ($verified) {
-                $user->markEmailAsVerified();
-            }
+        $user = DB::transaction(function () use ($request) {
+            $user = $this->createUser($request->safe()->only([
+                'name', 'first_name', 'last_name', 'email', 'phone', 'gender', 'locale', 'role',
+            ]), $request->password);
+            $user->markEmailAsVerified();
 
             return $user;
         });
 
         Audit::record('auth.register', $user, null, ['email' => $user->email]);
 
-        if (! $verified) {
-            // App flow verifies email on the last onboarding screen.
-            $this->otp->send($user->email, 'register', $request->ip());
+        return $this->tokenResponse($user, 'Registration successful.', 201);
+    }
+
+    public function confirmRegistration(ConfirmRegistrationRequest $request): JsonResponse
+    {
+        $pending = PendingRegistration::query()
+            ->where('token_hash', hash('sha256', $request->validated('registration_token')))
+            ->lockForUpdate()
+            ->first();
+
+        if ($pending === null || $pending->isConsumed() || $pending->isExpired()) {
+            throw ValidationException::withMessages([
+                'registration_token' => [__('auth.registration_expired')],
+            ]);
         }
 
+        $user = DB::transaction(function () use ($pending, $request) {
+            // OTP consume rolls back with the transaction if creation fails.
+            $this->otp->verify($pending->email, 'register', $request->validated('otp_code'));
+
+            if (User::where('email', $pending->email)->exists()) {
+                throw ValidationException::withMessages([
+                    'email' => [__('validation.unique', ['attribute' => 'email'])],
+                ]);
+            }
+
+            $pending->forceFill(['consumed_at' => now()])->save();
+            PendingRegistration::query()
+                ->where('email', $pending->email)
+                ->whereNull('consumed_at')
+                ->update(['consumed_at' => now()]);
+
+            $payload = ['email' => $pending->email] + $pending->payload;
+            $user = $this->createUser($payload, $payload['password_hash'] ?? null);
+            $user->markEmailAsVerified();
+
+            return $user;
+        });
+
+        Audit::record('auth.register', $user, null, ['email' => $user->email]);
+
         return $this->tokenResponse($user, 'Registration successful.', 201);
+    }
+
+    private function beginRegistration(RegisterRequest $request): JsonResponse
+    {
+        $email = strtolower($request->email);
+
+        // A fresh attempt supersedes any earlier pending registration for
+        // the same email — only the newest registration_token stays usable.
+        PendingRegistration::query()
+            ->where('email', $email)
+            ->whereNull('consumed_at')
+            ->update(['consumed_at' => now()]);
+
+        $token = Str::random(48);
+
+        PendingRegistration::create([
+            'token_hash' => hash('sha256', $token),
+            'email' => $email,
+            'payload' => [
+                'name' => $request->name,
+                'first_name' => $request->first_name,
+                'last_name' => $request->last_name,
+                'phone' => $request->phone,
+                'gender' => $request->gender,
+                'locale' => $request->locale,
+                'role' => $request->validated('role'),
+                // Stored hashed — the plaintext password never touches the DB.
+                'password_hash' => $request->password !== null ? Hash::make($request->password) : null,
+            ],
+            'expires_at' => now()->addMinutes(30),
+        ]);
+
+        // App flow verifies email on the last onboarding screen.
+        $this->otp->send($email, 'register', $request->ip());
+
+        return response()->json([
+            'data' => [
+                'registration_token' => $token,
+                'message' => __('auth.otp_sent'),
+            ],
+        ], 201);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function createUser(array $data, ?string $passwordOrHash): User
+    {
+        $name = $data['name'] ?? trim(trim((string) ($data['first_name'] ?? '')).' '.trim((string) ($data['last_name'] ?? '')));
+
+        $user = User::create([
+            'name' => $name,
+            'email' => $data['email'] ?? '',
+            'phone' => $data['phone'] ?? null,
+            'gender' => $data['gender'] ?? null,
+            // A random hash keeps the NOT NULL column while blocking password
+            // login until the user sets one via PUT auth/password.
+            'password' => $passwordOrHash ?? Str::random(40),
+            'password_set_at' => $passwordOrHash !== null ? now() : null,
+            'locale' => $data['locale'] ?? 'ar',
+            'status' => 'active',
+            'email_verified_at' => now(),
+        ]);
+        $user->assignRole($data['role']);
+
+        return $user;
     }
 
     public function login(LoginRequest $request): JsonResponse

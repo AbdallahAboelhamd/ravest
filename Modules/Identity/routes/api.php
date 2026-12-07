@@ -11,6 +11,8 @@ Route::prefix('auth')->group(function (): void {
     Route::post('otp/send', [OtpController::class, 'send'])
         ->middleware('throttle:otp-send');
     Route::post('register', [AuthController::class, 'register'])
+        ->middleware(['throttle:60,1', 'throttle:otp-send']);
+    Route::post('register/confirm', [AuthController::class, 'confirmRegistration'])
         ->middleware('throttle:60,1');
     Route::post('login', [AuthController::class, 'login'])
         ->middleware('throttle:login');

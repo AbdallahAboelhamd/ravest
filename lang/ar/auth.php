@@ -6,5 +6,6 @@ return [
     'failed' => 'بيانات الدخول غير صحيحة.',
     'account_disabled' => 'الحساب ده غير نشط.',
     'reset_link_sent' => 'لو الحساب موجود، اتبعت كود إعادة التعيين.',
+    'registration_expired' => 'انتهت جلسة التسجيل. ابدأ من جديد.',
     'password_reset_done' => 'تم تغيير كلمة المرور.',
 ];
