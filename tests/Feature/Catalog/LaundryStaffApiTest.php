@@ -177,4 +177,23 @@ class LaundryStaffApiTest extends TestCase
 
         $this->assertNull(LaundryStaff::where('user_id', $newStaff->id)->first()->permissions);
     }
+
+    public function test_update_without_permissions_does_not_change_value(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $member = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+
+        $id = $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $member->id,
+            'role' => 'staff', 'permissions' => ['staff.manage'],
+        ])->assertCreated()->json('data.id');
+
+        // Update without permissions field -> value stays as-is.
+        $this->actingAs($owner)->patchJson("/api/v1/laundry/staff/{$id}", [
+            'role' => 'manager',
+        ])->assertOk();
+
+        $this->assertSame(['staff.manage'], LaundryStaff::find($id)->permissions);
+    }
 }

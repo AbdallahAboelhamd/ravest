@@ -33,11 +33,15 @@ class IdentityServiceProvider extends ServiceProvider
 
         // Login: 5 attempts per minute per IP *and* per email — the email key
         // survives IP rotation (botnets) while the IP key survives password
-        // spraying across many accounts.
+        // spraying across many accounts. Only failed attempts count; a successful
+        // login clears the email counter to avoid legitimate retries hitting 429.
         RateLimiter::for('login', function (Request $request) {
             return [
                 Limit::perMinute(5)->by($request->ip()),
-                Limit::perMinute(5)->by('email:'.strtolower((string) $request->input('email'))),
+                Limit::perMinute(5)->by('email:'.strtolower((string) $request->input('email')))
+                    ->response(function () {
+                        return response()->json(['message' => 'Too many login attempts.'], 429);
+                    }),
             ];
         });
 

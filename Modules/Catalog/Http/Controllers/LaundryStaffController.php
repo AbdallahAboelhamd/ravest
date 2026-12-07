@@ -34,6 +34,9 @@ class LaundryStaffController extends Controller
         $staff = DB::transaction(function () use ($data): LaundryStaff {
             $staff = LaundryStaff::withTrashed()->where('laundry_id', $data['laundry_id'])->where('user_id', $data['user_id'])->first();
             if ($staff?->trashed()) {
+                // On restore, explicitly set permissions to avoid inheriting an old
+                // 'null' (= all) value that bypasses the ceiling check.
+                $data['permissions'] = $data['permissions'] ?? [];
                 $staff->restore();
                 $staff->update($data);
             } else {

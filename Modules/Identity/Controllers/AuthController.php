@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -177,6 +178,11 @@ class AuthController extends Controller
                 'email' => [__('auth.account_disabled')],
             ]);
         }
+
+        // Successful login clears the per-email throttle counter so legitimate
+        // retries (network hiccups, device switches) do not eventually hit 429.
+        $key = 'email:'.strtolower((string) $request->email);
+        RateLimiter::clear($key);
 
         return $this->tokenResponse($user, 'Login successful.');
     }

@@ -42,8 +42,11 @@ class UpdateLaundryStaffRequest extends FormRequest
             $laundry = $staff?->laundry;
             $isOwner = $laundry !== null && $laundry->owner_id === $this->user()?->id;
 
+            // Admins with laundries.manage can manage staff as if they were owners.
+            $isAdmin = $this->user()?->can('laundries.manage') ?? false;
+
             $actorStaff = $laundry?->staff()->where('user_id', $this->user()?->id)->first();
-            $actorHasAll = $isOwner || ($actorStaff !== null && $actorStaff->permissions === null);
+            $actorHasAll = $isOwner || $isAdmin || ($actorStaff !== null && $actorStaff->permissions === null);
 
             // Treat omission as null (= all permissions) for the ceiling check.
             $granted = $input['permissions'] ?? null;

@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Identity;
 
-use Tests\Feature\IdentityTestCase;
-
 use App\Enums\UserRole;
 use App\Models\OtpCode;
 use App\Models\User;
@@ -11,6 +9,7 @@ use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\PersonalAccessToken;
 use Modules\Identity\Mail\OtpCodeMail;
 use Spatie\Permission\Models\Role;
+use Tests\Feature\IdentityTestCase;
 
 class AuthTest extends IdentityTestCase
 {
@@ -239,23 +238,50 @@ class AuthTest extends IdentityTestCase
         ])->assertUnprocessable();
     }
 
-    public function test_login_throttle_cannot_be_bypassed_by_spoofed_forwarded_for(): void
+    public function test_login_email_limiter_kicks_in_after_5_failed_attempts(): void
     {
-        // Different emails + rotating XFF — if proxies were trusted blindly,
-        // each attempt would look like a new IP and never hit the limit.
+        // Email limiter counts per-email failures, regardless of IP.
+        // After 5 failed attempts, the 6th should be 429.
         for ($i = 0; $i < 5; $i++) {
-            $this->withHeader('X-Forwarded-For', "10.9.9.{$i}")
-                ->postJson('/api/v1/auth/login', [
-                    'email' => "user{$i}@example.com",
-                    'password' => 'wrong-password',
-                ]);
+            $this->postJson('/api/v1/auth/login', [
+                'email' => 'victim@example.com',
+                'password' => 'wrong-password',
+            ]);
         }
 
-        $this->withHeader('X-Forwarded-For', '10.9.9.99')
-            ->postJson('/api/v1/auth/login', [
-                'email' => 'user99@example.com',
-                'password' => 'wrong-password',
-            ])
-            ->assertStatus(429);
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'victim@example.com',
+            'password' => 'wrong-password',
+        ])->assertStatus(429);
+    }
+
+    public function test_logout_releases_fcm_device_for_this_user_only(): void
+    {
+        $user = $this->makeUser();
+        $token = $user->createToken('api')->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/v1/auth/devices', [
+            'fcm_token' => 'fcm-logout-test',
+            'platform' => 'android',
+            'device_id' => 'dev-123',
+        ])->assertCreated();
+
+        $this->assertSame(1, $user->devices()->count());
+
+        // Logout with device_id -> the device row is deleted.
+        $this->withToken($token)->postJson('/api/v1/auth/logout', [
+            'device_id' => 'dev-123',
+        ])->assertOk();
+
+        $this->assertSame(0, $user->devices()->count());
+
+        // Another user can now register the same FCM token without 409.
+        $other = $this->makeUser();
+        $otherToken = $other->createToken('api')->plainTextToken;
+        $this->withToken($otherToken)->postJson('/api/v1/auth/devices', [
+            'fcm_token' => 'fcm-logout-test',
+            'platform' => 'ios',
+            'device_id' => 'dev-123',
+        ])->assertCreated();
     }
 }

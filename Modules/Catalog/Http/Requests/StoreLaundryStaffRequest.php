@@ -36,9 +36,12 @@ class StoreLaundryStaffRequest extends FormRequest
             $laundry = Laundry::query()->find($this->input('laundry_id'));
             $isOwner = $laundry !== null && $laundry->owner_id === $this->user()?->id;
 
+            // Admins with laundries.manage can manage staff as if they were owners.
+            $isAdmin = $this->user()?->can('laundries.manage') ?? false;
+
             // The actor's own staff row: permissions === null means "all".
             $actorStaff = $laundry?->staff()->where('user_id', $this->user()?->id)->first();
-            $actorHasAll = $isOwner || ($actorStaff !== null && $actorStaff->permissions === null);
+            $actorHasAll = $isOwner || $isAdmin || ($actorStaff !== null && $actorStaff->permissions === null);
 
             // Treat omission as null (= all permissions) for the ceiling check.
             $granted = $input['permissions'] ?? null;
