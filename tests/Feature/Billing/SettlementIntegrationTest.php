@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Billing;
 
 use App\Contracts\OrderStateMachine;
 use App\Enums\OrderStatus;

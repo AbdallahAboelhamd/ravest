@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Core;
 
 use App\Enums\ActorRole;
 use App\Models\AuditLog;

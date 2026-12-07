@@ -1,6 +1,8 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Identity;
+
+use Tests\Feature\IdentityTestCase;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

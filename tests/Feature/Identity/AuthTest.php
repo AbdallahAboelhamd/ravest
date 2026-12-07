@@ -1,6 +1,8 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Identity;
+
+use Tests\Feature\IdentityTestCase;
 
 use App\Enums\UserRole;
 use App\Models\OtpCode;

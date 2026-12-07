@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Catalog;
 
 use App\Enums\UserRole;
 use App\Models\User;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Core;
 
 use App\Contracts\CommissionResolver;
 use App\Contracts\DriverEarningsCalculator;
