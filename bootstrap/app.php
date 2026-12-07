@@ -24,10 +24,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Behind a load balancer / reverse proxy the real client IP lives in
         // X-Forwarded-For. Trust ONLY the proxies listed in TRUSTED_PROXIES —
-        // '*' would let any direct client spoof XFF and bypass every throttle.
-        $middleware->trustProxies(at: array_values(array_filter(array_map(
+        // an empty value (default) means we trust no proxy, so any direct
+        // client cannot spoof XFF to bypass throttles.
+        // NOTE: env() works here because this runs before config:cache.
+        $trusted = array_values(array_filter(array_map(
             'trim', explode(',', (string) env('TRUSTED_PROXIES', ''))
-        ))));
+        )));
+        $middleware->trustProxies(at: $trusted);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

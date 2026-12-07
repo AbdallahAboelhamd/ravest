@@ -32,9 +32,6 @@ class StoreLaundryStaffRequest extends FormRequest
     {
         $validator->after(function ($validator): void {
             $input = $this->all();
-            if (! array_key_exists('permissions', $input)) {
-                return;
-            }
 
             $laundry = Laundry::query()->find($this->input('laundry_id'));
             $isOwner = $laundry !== null && $laundry->owner_id === $this->user()?->id;
@@ -43,7 +40,8 @@ class StoreLaundryStaffRequest extends FormRequest
             $actorStaff = $laundry?->staff()->where('user_id', $this->user()?->id)->first();
             $actorHasAll = $isOwner || ($actorStaff !== null && $actorStaff->permissions === null);
 
-            $granted = $input['permissions'];
+            // Treat omission as null (= all permissions) for the ceiling check.
+            $granted = $input['permissions'] ?? null;
 
             // Explicit null = "all permissions" — only a full-permission actor.
             if ($granted === null) {

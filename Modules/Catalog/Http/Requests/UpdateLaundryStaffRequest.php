@@ -36,9 +36,6 @@ class UpdateLaundryStaffRequest extends FormRequest
     {
         $validator->after(function ($validator): void {
             $input = $this->all();
-            if (! array_key_exists('permissions', $input)) {
-                return;
-            }
 
             /** @var LaundryStaff $staff */
             $staff = $this->route('staff');
@@ -48,7 +45,8 @@ class UpdateLaundryStaffRequest extends FormRequest
             $actorStaff = $laundry?->staff()->where('user_id', $this->user()?->id)->first();
             $actorHasAll = $isOwner || ($actorStaff !== null && $actorStaff->permissions === null);
 
-            $granted = $input['permissions'];
+            // Treat omission as null (= all permissions) for the ceiling check.
+            $granted = $input['permissions'] ?? null;
 
             if ($granted === null) {
                 if (! $actorHasAll) {

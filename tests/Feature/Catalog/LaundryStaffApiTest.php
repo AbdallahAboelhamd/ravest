@@ -148,4 +148,33 @@ class LaundryStaffApiTest extends TestCase
             'role' => 'staff', 'permissions' => ['staff.manage'],
         ])->assertCreated();
     }
+
+    public function test_omitting_permissions_field_is_treated_as_null_and_requires_full_perms(): void
+    {
+        $owner = $this->userWithRole(UserRole::Laundry);
+        $member = $this->userWithRole(UserRole::Laundry);
+        $newStaff = $this->userWithRole(UserRole::Laundry);
+        $laundry = LaundryFactory::new()->create(['owner_id' => $owner->id]);
+
+        // Member has staff.manage only.
+        $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $member->id,
+            'role' => 'staff', 'permissions' => ['staff.manage'],
+        ])->assertCreated();
+
+        // Sending a request WITHOUT the permissions field -> treated as null (= all).
+        // Member (who lacks orders.manage) must be rejected.
+        $this->actingAs($member)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $newStaff->id,
+            'role' => 'staff',
+        ])->assertUnprocessable();
+
+        // Owner (who has full perms) is allowed to omit.
+        $this->actingAs($owner)->postJson('/api/v1/laundry/staff', [
+            'laundry_id' => $laundry->id, 'user_id' => $newStaff->id,
+            'role' => 'staff',
+        ])->assertCreated();
+
+        $this->assertNull(LaundryStaff::where('user_id', $newStaff->id)->first()->permissions);
+    }
 }
