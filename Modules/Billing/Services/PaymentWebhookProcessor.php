@@ -59,6 +59,24 @@ class PaymentWebhookProcessor
         });
     }
 
+    /**
+     * Integrity pre-check run BEFORE the webhook event row is recorded.
+     * Returns false when the event resolves to a pending payment whose
+     * signed gateway reference or amount does not match — recording such
+     * an event would burn its idempotency key and leave the payment
+     * stuck Pending with no retry path.
+     */
+    public function accepts(GatewayEvent $event): bool
+    {
+        $payment = $this->resolvePayment($event);
+
+        if ($payment === null || $payment->status !== PaymentStatus::Pending) {
+            return true;
+        }
+
+        return $this->bindingMatches($payment, $event);
+    }
+
     private function apply(string $type, object $event): void
     {
         $payment = $this->resolvePayment($event);
@@ -75,21 +93,7 @@ class PaymentWebhookProcessor
         // Integrity binding: the signed gateway reference and amount must
         // match the resolved payment. Unsigned fields (e.g. Tap metadata.udf1)
         // can retarget a valid signature to a different payment — reject that.
-        $signedRef = (string) ($event->payload['id'] ?? $event->payload['gateway_ref'] ?? '');
-        if ($signedRef !== '' && $payment->gateway_ref !== null && $payment->gateway_ref !== $signedRef) {
-            logger()->warning('Payment webhook rejected: gateway_ref mismatch', [
-                'payment_id' => $payment->id, 'event_ref' => $signedRef,
-            ]);
-
-            return;
-        }
-        if ($event->amount !== null && ! $event->amount->equals(Money::of((string) $payment->amount))) {
-            logger()->warning('Payment webhook rejected: amount mismatch', [
-                'payment_id' => $payment->id,
-                'event_amount' => (string) $event->amount,
-                'payment_amount' => (string) $payment->amount,
-            ]);
-
+        if (! $this->bindingMatches($payment, $event)) {
             return;
         }
 
@@ -146,6 +150,34 @@ class PaymentWebhookProcessor
                 ));
                 break;
         }
+    }
+
+    /**
+     * The signed gateway reference and amount must match the resolved
+     * payment. Shared by accepts() (pre-record gate) and apply()
+     * (defense in depth for replay/direct callers).
+     */
+    private function bindingMatches(Payment $payment, object $event): bool
+    {
+        $signedRef = (string) ($event->payload['id'] ?? $event->payload['gateway_ref'] ?? '');
+        if ($signedRef !== '' && $payment->gateway_ref !== null && $payment->gateway_ref !== $signedRef) {
+            logger()->warning('Payment webhook rejected: gateway_ref mismatch', [
+                'payment_id' => $payment->id, 'event_ref' => $signedRef,
+            ]);
+
+            return false;
+        }
+        if ($event->amount !== null && ! $event->amount->equals(Money::of((string) $payment->amount))) {
+            logger()->warning('Payment webhook rejected: amount mismatch', [
+                'payment_id' => $payment->id,
+                'event_amount' => (string) $event->amount,
+                'payment_amount' => (string) $payment->amount,
+            ]);
+
+            return false;
+        }
+
+        return true;
     }
 
     private function resolvePayment(object $event): ?Payment

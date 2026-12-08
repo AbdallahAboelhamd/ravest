@@ -48,6 +48,13 @@ class PaymentWebhookController extends Controller
             return response()->json(['message' => 'Unprocessable payload.'], 200);
         }
 
+        // Integrity gate BEFORE recording: a rejected event must not burn
+        // its idempotency key — the PSP (or a corrected retry) can deliver
+        // the same event_id again and have it processed normally.
+        if (! $this->processor->accepts($event)) {
+            return response()->json(['message' => 'Rejected.'], 200);
+        }
+
         // Idempotency gate: the UNIQUE(gateway, event_id) index decides. A
         // duplicate insert means the event was already received — ack and stop.
         try {

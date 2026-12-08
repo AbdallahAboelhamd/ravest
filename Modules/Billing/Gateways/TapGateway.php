@@ -112,6 +112,23 @@ class TapGateway implements PaymentGateway
             }
         }
 
+        // Nested signed/parsed fields must be scalar too — an array here
+        // would crash the hashstring build or the webhook parser (500).
+        foreach (['gateway', 'payment'] as $field) {
+            if (isset($body['reference'][$field]) && ! is_scalar($body['reference'][$field])) {
+                return false;
+            }
+        }
+        if (isset($body['transaction']['created']) && ! is_scalar($body['transaction']['created'])) {
+            return false;
+        }
+        if (isset($body['created']) && ! is_scalar($body['created'])) {
+            return false;
+        }
+        if (isset($body['metadata']['udf1']) && ! is_scalar($body['metadata']['udf1'])) {
+            return false;
+        }
+
         $amount = $body['amount'] ?? null;
 
         $toBeHashed = 'x_id'.($body['id'] ?? '')
