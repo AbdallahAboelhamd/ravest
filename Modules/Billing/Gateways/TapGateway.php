@@ -98,6 +98,20 @@ class TapGateway implements PaymentGateway
         }
 
         $body = $request->json()->all();
+
+        // Signed fields must be scalar — arrays/objects would crash the
+        // hashstring build (500 on a public endpoint) or worse.
+        foreach (['id', 'amount', 'currency', 'status', 'created'] as $field) {
+            if (array_key_exists($field, $body) && ! is_scalar($body[$field])) {
+                return false;
+            }
+        }
+        foreach (['reference', 'transaction', 'metadata'] as $field) {
+            if (isset($body[$field]) && ! is_array($body[$field])) {
+                return false;
+            }
+        }
+
         $amount = $body['amount'] ?? null;
 
         $toBeHashed = 'x_id'.($body['id'] ?? '')

@@ -23,10 +23,18 @@ class IdentityServiceProvider extends ServiceProvider
     {
         // OTP send: 3 per 15 minutes per (email + IP), plus a per-IP ceiling
         // so rotating emails can't flood the mail provider — docs/conventions.md
-        RateLimiter::for('otp-send', function (Request $request) {
+        // Rate-limit keys must survive malformed input — email can be an
+        // array/object before validation runs, so never cast blindly.
+        $emailKey = function (Request $request): string {
+            $email = $request->input('email');
+
+            return is_string($email) ? mb_strtolower($email) : 'invalid';
+        };
+
+        RateLimiter::for('otp-send', function (Request $request) use ($emailKey) {
             return [
                 Limit::perMinutes(15, 3)
-                    ->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
+                    ->by($emailKey($request).'|'.$request->ip()),
                 Limit::perMinutes(15, 60)->by($request->ip()),
             ];
         });
@@ -35,13 +43,13 @@ class IdentityServiceProvider extends ServiceProvider
         // email key survives IP rotation (botnets) while the IP key survives
         // password spraying across many accounts. after() counts only failed
         // responses (>=400), so successful logins never consume the quota.
-        RateLimiter::for('login', function (Request $request) {
+        RateLimiter::for('login', function (Request $request) use ($emailKey) {
             $onlyFailures = fn ($response) => $response->getStatusCode() >= 400;
 
             return [
                 Limit::perMinute(5)->by($request->ip())->after($onlyFailures),
                 Limit::perMinute(5)
-                    ->by('email:'.strtolower((string) $request->input('email')))
+                    ->by('email:'.$emailKey($request))
                     ->after($onlyFailures)
                     ->response(fn () => response()->json(['message' => 'Too many login attempts.'], 429)),
             ];

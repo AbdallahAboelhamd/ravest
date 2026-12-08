@@ -72,6 +72,27 @@ class PaymentWebhookProcessor
             return;
         }
 
+        // Integrity binding: the signed gateway reference and amount must
+        // match the resolved payment. Unsigned fields (e.g. Tap metadata.udf1)
+        // can retarget a valid signature to a different payment — reject that.
+        $signedRef = (string) ($event->payload['id'] ?? $event->payload['gateway_ref'] ?? '');
+        if ($signedRef !== '' && $payment->gateway_ref !== null && $payment->gateway_ref !== $signedRef) {
+            logger()->warning('Payment webhook rejected: gateway_ref mismatch', [
+                'payment_id' => $payment->id, 'event_ref' => $signedRef,
+            ]);
+
+            return;
+        }
+        if ($event->amount !== null && ! $event->amount->equals(Money::of((string) $payment->amount))) {
+            logger()->warning('Payment webhook rejected: amount mismatch', [
+                'payment_id' => $payment->id,
+                'event_amount' => (string) $event->amount,
+                'payment_amount' => (string) $payment->amount,
+            ]);
+
+            return;
+        }
+
         switch ($type) {
             case 'charge.succeeded':
                 if ($payment->type !== PaymentType::Charge) {

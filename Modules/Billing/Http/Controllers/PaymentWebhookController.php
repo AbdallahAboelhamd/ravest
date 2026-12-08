@@ -3,6 +3,7 @@
 namespace Modules\Billing\Http\Controllers;
 
 use App\Contracts\PaymentGateway;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -57,7 +58,9 @@ class PaymentWebhookController extends Controller
                 'received_at' => now(),
                 'status' => 'pending',
             ]);
-        } catch (Throwable) {
+        } catch (UniqueConstraintViolationException) {
+            // Only a genuine duplicate (unique index hit) is acked silently —
+            // transient DB errors must surface so the PSP retries.
             return response()->json(['message' => 'Duplicate event.'], 200);
         }
 
