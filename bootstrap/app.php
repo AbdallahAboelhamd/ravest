@@ -26,11 +26,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // X-Forwarded-For. Trust ONLY the proxies listed in TRUSTED_PROXIES —
         // an empty value (default) means we trust no proxy, so any direct
         // client cannot spoof XFF to bypass throttles.
-        // NOTE: env() works here because this runs before config:cache.
-        $trusted = array_values(array_filter(array_map(
-            'trim', explode(',', (string) env('TRUSTED_PROXIES', ''))
-        )));
-        $middleware->trustProxies(at: $trusted);
+        // When config:cache is active, env() returns NULL in bootstrap.
+        // TrustProxies middleware falls back to config('trustedproxy.proxies')
+        // when the array is empty, so we pass env() directly and let the
+        // middleware handle the fallback.
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

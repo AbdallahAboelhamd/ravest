@@ -238,21 +238,45 @@ class AuthTest extends IdentityTestCase
         ])->assertUnprocessable();
     }
 
-    public function test_login_email_limiter_kicks_in_after_5_failed_attempts(): void
+    public function test_login_throttle_cannot_be_bypassed_by_spoofed_forwarded_for(): void
     {
-        // Email limiter counts per-email failures, regardless of IP.
-        // After 5 failed attempts, the 6th should be 429.
+        // phpunit.xml forces TRUSTED_PROXIES="" so XFF is never trusted in
+        // tests: rotating XFF must NOT reset the per-IP login counter.
+        // Different emails keep the per-email limiter out of the way.
         for ($i = 0; $i < 5; $i++) {
-            $this->postJson('/api/v1/auth/login', [
-                'email' => 'victim@example.com',
-                'password' => 'wrong-password',
-            ]);
+            $this->withHeader('X-Forwarded-For', "10.9.9.{$i}")
+                ->postJson('/api/v1/auth/login', [
+                    'email' => "user{$i}@example.com",
+                    'password' => 'wrong-password',
+                ]);
         }
 
-        $this->postJson('/api/v1/auth/login', [
-            'email' => 'victim@example.com',
-            'password' => 'wrong-password',
-        ])->assertStatus(429);
+        $this->withHeader('X-Forwarded-For', '10.9.9.99')
+            ->postJson('/api/v1/auth/login', [
+                'email' => 'user99@example.com',
+                'password' => 'wrong-password',
+            ])
+            ->assertStatus(429);
+    }
+
+    public function test_login_email_limiter_uses_distinct_ips(): void
+    {
+        // Same email, different REMOTE_ADDR per attempt — isolates the
+        // per-email limiter from the per-IP one.
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "192.0.2.{$i}"])
+                ->postJson('/api/v1/auth/login', [
+                    'email' => 'victim@example.com',
+                    'password' => 'wrong-password',
+                ]);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.99'])
+            ->postJson('/api/v1/auth/login', [
+                'email' => 'victim@example.com',
+                'password' => 'wrong-password',
+            ])
+            ->assertStatus(429);
     }
 
     public function test_logout_releases_fcm_device_for_this_user_only(): void

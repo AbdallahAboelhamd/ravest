@@ -36,6 +36,11 @@ class UpdateLaundryStaffRequest extends FormRequest
     {
         $validator->after(function ($validator): void {
             $input = $this->all();
+            // In update, an absent permissions key means "leave unchanged" —
+            // only an explicit value (including null = all) needs the check.
+            if (! array_key_exists('permissions', $input)) {
+                return;
+            }
 
             /** @var LaundryStaff $staff */
             $staff = $this->route('staff');

@@ -31,17 +31,19 @@ class IdentityServiceProvider extends ServiceProvider
             ];
         });
 
-        // Login: 5 attempts per minute per IP *and* per email — the email key
-        // survives IP rotation (botnets) while the IP key survives password
-        // spraying across many accounts. Only failed attempts count; a successful
-        // login clears the email counter to avoid legitimate retries hitting 429.
+        // Login: 5 failed attempts per minute per IP *and* per email — the
+        // email key survives IP rotation (botnets) while the IP key survives
+        // password spraying across many accounts. after() counts only failed
+        // responses (>=400), so successful logins never consume the quota.
         RateLimiter::for('login', function (Request $request) {
+            $onlyFailures = fn ($response) => $response->getStatusCode() >= 400;
+
             return [
-                Limit::perMinute(5)->by($request->ip()),
-                Limit::perMinute(5)->by('email:'.strtolower((string) $request->input('email')))
-                    ->response(function () {
-                        return response()->json(['message' => 'Too many login attempts.'], 429);
-                    }),
+                Limit::perMinute(5)->by($request->ip())->after($onlyFailures),
+                Limit::perMinute(5)
+                    ->by('email:'.strtolower((string) $request->input('email')))
+                    ->after($onlyFailures)
+                    ->response(fn () => response()->json(['message' => 'Too many login attempts.'], 429)),
             ];
         });
 
