@@ -3,11 +3,13 @@
 namespace Tests\Feature\Notifications;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Notifications\Models\Notification;
+use Tests\TestCase;
 
-class NotificationIndexTest extends \Tests\TestCase
+class NotificationIndexTest extends TestCase
 {
-    use \Illuminate\Foundation\Testing\RefreshDatabase;
+    use RefreshDatabase;
 
     public function test_customer_sees_only_own_notifications(): void
     {

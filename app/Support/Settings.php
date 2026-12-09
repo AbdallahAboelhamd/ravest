@@ -48,5 +48,7 @@ class Settings
     public static function flush(): void
     {
         Cache::forget(self::CACHE_KEY);
+        // The public /config endpoint caches the same rows under its own key.
+        Cache::forget('content.public-config');
     }
 }

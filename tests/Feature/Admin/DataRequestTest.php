@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
-use App\Models\User;
 use Illuminate\Support\Facades\Storage;
 use Modules\Admin\Models\DataRequest;
 use Modules\Orders\Models\Order;

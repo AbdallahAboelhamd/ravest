@@ -2,10 +2,9 @@
 
 namespace Tests\Feature\Identity;
 
-use Tests\Feature\IdentityTestCase;
-
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Tests\Feature\IdentityTestCase;
 
 class PasswordChangeTest extends IdentityTestCase
 {

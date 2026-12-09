@@ -2,10 +2,9 @@
 
 namespace Tests\Feature\Identity;
 
-use Tests\Feature\IdentityTestCase;
-
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Tests\Feature\IdentityTestCase;
 
 class RegisterOnboardingTest extends IdentityTestCase
 {

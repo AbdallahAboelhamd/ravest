@@ -55,6 +55,26 @@ class PasswordResetTest extends IdentityTestCase
         $this->postJson('/api/v1/auth/password/reset', $payload)->assertStatus(422);
     }
 
+    public function test_reset_token_expires_after_ten_minutes(): void
+    {
+        $this->makeUser(['email' => 'ttl@example.com']);
+        $code = $this->otpCodeFor('ttl@example.com', 'reset_password');
+
+        $token = $this->postJson('/api/v1/auth/password/verify', [
+            'email' => 'ttl@example.com',
+            'otp_code' => $code,
+        ])->assertOk()->json('data.reset_token');
+
+        $this->travel(11)->minutes();
+
+        $this->postJson('/api/v1/auth/password/reset', [
+            'email' => 'ttl@example.com',
+            'reset_token' => $token,
+            'password' => 'newpassword123',
+            'password_confirmation' => 'newpassword123',
+        ])->assertStatus(422);
+    }
+
     public function test_reset_token_is_bound_to_its_email(): void
     {
         $this->makeUser(['email' => 'owner@example.com']);

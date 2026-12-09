@@ -2,10 +2,8 @@
 
 namespace Tests\Feature\Identity;
 
-use Tests\Feature\IdentityTestCase;
-
 use App\Models\Device;
-use App\Models\User;
+use Tests\Feature\IdentityTestCase;
 
 class ProfileApiTest extends IdentityTestCase
 {

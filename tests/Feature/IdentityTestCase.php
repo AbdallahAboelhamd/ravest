@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\OtpCode;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -15,7 +17,7 @@ abstract class IdentityTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed([\Database\Seeders\RolesAndPermissionsSeeder::class, \Database\Seeders\SettingsSeeder::class]);
+        $this->seed([RolesAndPermissionsSeeder::class, SettingsSeeder::class]);
     }
 
     protected function makeUser(array $attrs = []): User

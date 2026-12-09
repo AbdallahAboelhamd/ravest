@@ -82,6 +82,6 @@ $max = end($results['times']);
 
 echo "=== LOAD TEST RESULTS ===\n";
 echo "Requests: {$n} | Concurrency: {$concurrency}\n";
-echo "HTTP codes: " . json_encode($results['codes']) . "\n";
+echo 'HTTP codes: '.json_encode($results['codes'])."\n";
 echo "cURL errors: {$results['errors']}\n";
-echo "Latency ms — avg: " . round($avg, 1) . " | p50: " . round($p50, 1) . " | p95: " . round($p95, 1) . " | p99: " . round($p99, 1) . " | max: " . round($max, 1) . "\n";
+echo 'Latency ms — avg: '.round($avg, 1).' | p50: '.round($p50, 1).' | p95: '.round($p95, 1).' | p99: '.round($p99, 1).' | max: '.round($max, 1)."\n";

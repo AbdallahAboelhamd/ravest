@@ -47,11 +47,18 @@ class ContentController extends BaseController
         return PolicyResource::collection($policies);
     }
 
-    public function policy(string $slug): PolicyResource
+    public function policy(Request $request, string $slug): PolicyResource
     {
-        $policy = Cache::remember('content.policy.'.$slug, 300, fn () => Policy::query()
+        // Same audience rule as policies(): a role-targeted policy must not
+        // be readable by guessing its slug.
+        $user = $request->user() ?? $request->user('sanctum');
+        $roles = $user?->getRoleNames() ?? collect();
+        $cacheKey = 'content.policy.'.$slug.'.'.md5($roles->sort()->implode(','));
+
+        $policy = Cache::remember($cacheKey, 300, fn () => Policy::query()
             ->where('slug', $slug)
             ->where('is_current', true)
+            ->whereIn('audience', $roles->push('all')->unique()->all())
             ->first());
 
         abort_if($policy === null, 404);

@@ -45,6 +45,10 @@ class FakeGateway implements PaymentGateway
 
     public function parseWebhook(Request $request): GatewayEvent
     {
+        // Replay bypasses verifyWebhook — a stored 'fake' event must never
+        // mark a payment paid outside local/testing.
+        $this->assertFakeAllowed();
+
         return new GatewayEvent(
             eventId: (string) ($request->input('event_id') ?? 'fake-'.bin2hex(random_bytes(4))),
             type: (string) $request->input('type', 'charge.succeeded'),
