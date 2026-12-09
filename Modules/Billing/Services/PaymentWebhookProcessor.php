@@ -41,7 +41,18 @@ class PaymentWebhookProcessor
         /** @var PaymentGateway $handler */
         $handler = app($class);
 
-        $request = Request::create('/webhooks/payments/'.$webhook->gateway, 'POST', $webhook->payload ?? []);
+        // The payload must be sent as a JSON body — gateways parse via
+        // $request->json(), which is empty for plain POST parameters, so
+        // replay would silently no-op.
+        $request = Request::create(
+            '/webhooks/payments/'.$webhook->gateway,
+            'POST',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json'],
+            json_encode($webhook->payload ?? []),
+        );
         $event = $handler->parseWebhook($request);
 
         DB::transaction(function () use ($event): void {
