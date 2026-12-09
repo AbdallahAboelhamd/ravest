@@ -15,6 +15,8 @@ class AdminUserResource extends JsonResource
             'email' => $this->email,
             'phone' => $this->phone,
             'locale' => $this->locale,
+            'city' => $this->city,
+            'district' => $this->district,
             'status' => $this->status,
             'roles' => $this->getRoleNames(),
             'created_at' => $this->created_at?->toIso8601String(),

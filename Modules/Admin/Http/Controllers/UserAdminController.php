@@ -32,6 +32,8 @@ class UserAdminController extends Controller
             User::query()
                 ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
                 ->when($request->query('role'), fn ($q, $role) => $q->whereHas('roles', fn ($r) => $r->where('name', $role)))
+                ->when($request->query('city'), fn ($q, $city) => $q->where('city', $city))
+                ->when($request->query('district'), fn ($q, $district) => $q->where('district', $district))
                 ->when($request->query('q'), fn ($q, $term) => $q->where(fn ($w) => $w
                     ->where('name', 'like', "%{$term}%")
                     ->orWhere('email', 'like', "%{$term}%")

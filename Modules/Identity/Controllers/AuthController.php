@@ -42,6 +42,7 @@ class AuthController extends Controller
         $user = DB::transaction(function () use ($request) {
             $user = $this->createUser($request->safe()->only([
                 'name', 'first_name', 'last_name', 'email', 'phone', 'gender', 'locale', 'role',
+                'city', 'district', 'lat', 'lng',
             ]), $request->password);
             $user->markEmailAsVerified();
 
@@ -122,6 +123,10 @@ class AuthController extends Controller
                 'gender' => $request->gender,
                 'locale' => $request->locale,
                 'role' => $request->validated('role'),
+                'city' => $request->city,
+                'district' => $request->district,
+                'lat' => $request->lat,
+                'lng' => $request->lng,
                 // Stored hashed — the plaintext password never touches the DB.
                 'password_hash' => $request->password !== null ? Hash::make($request->password) : null,
             ],
@@ -154,6 +159,10 @@ class AuthController extends Controller
             'password' => $passwordOrHash ?? Str::random(40),
             'password_set_at' => $passwordOrHash !== null ? now() : null,
             'locale' => $data['locale'] ?? 'ar',
+            'city' => $data['city'] ?? null,
+            'district' => $data['district'] ?? null,
+            'lat' => $data['lat'] ?? null,
+            'lng' => $data['lng'] ?? null,
             'status' => 'active',
             'email_verified_at' => now(),
         ]);

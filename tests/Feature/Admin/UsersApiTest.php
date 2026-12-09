@@ -203,4 +203,28 @@ class UsersApiTest extends AdminTestCase
             'email' => $other->email, 'reason' => 'test',
         ])->assertUnprocessable();
     }
+
+    public function test_admin_can_filter_users_by_city_and_district(): void
+    {
+        $viewer = $this->userWithPermission(UserRole::Admin, 'users.view');
+
+        foreach ([
+            ['city' => 'Riyadh', 'district' => 'Al Olaya'],
+            ['city' => 'Riyadh', 'district' => 'Al Nakheel'],
+            ['city' => 'Jeddah', 'district' => 'Al Hamra'],
+        ] as $attrs) {
+            $u = User::factory()->create($attrs);
+            $u->assignRole(UserRole::Customer->value);
+        }
+
+        $response = $this->actingAs($viewer)->getJson('/api/v1/admin/users?city=Riyadh');
+        $response->assertOk();
+        $this->assertCount(2, $response->json('data'));
+        $this->assertSame('Riyadh', $response->json('data.0.city'));
+
+        $response = $this->actingAs($viewer)
+            ->getJson('/api/v1/admin/users?city=Riyadh&district=Al%20Nakheel');
+        $this->assertCount(1, $response->json('data'));
+        $this->assertSame('Al Nakheel', $response->json('data.0.district'));
+    }
 }

@@ -131,4 +131,24 @@ class RegisterOnboardingTest extends IdentityTestCase
 
         $this->assertDatabaseMissing('users', ['email' => $email]);
     }
+
+    public function test_register_stores_onboarding_location(): void
+    {
+        $email = 'located@example.com';
+        $code = $this->otpCodeFor($email);
+
+        $this->postJson('/api/v1/auth/register', $this->registerPayload($email, [
+            'otp_code' => $code,
+            'city' => 'Riyadh',
+            'district' => 'Al Olaya',
+            'lat' => '24.7136',
+            'lng' => '46.6753',
+        ]))->assertCreated();
+
+        $user = User::where('email', $email)->firstOrFail();
+        $this->assertSame('Riyadh', $user->city);
+        $this->assertSame('Al Olaya', $user->district);
+        $this->assertEqualsWithDelta(24.7136, (float) $user->lat, 0.0001);
+        $this->assertEqualsWithDelta(46.6753, (float) $user->lng, 0.0001);
+    }
 }

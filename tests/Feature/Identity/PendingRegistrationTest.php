@@ -176,4 +176,24 @@ class PendingRegistrationTest extends IdentityTestCase
         $this->assertStringNotContainsString('chosen-secret-1', json_encode($pending->payload));
         $this->assertTrue(Hash::check('chosen-secret-1', $pending->payload['password_hash']));
     }
+
+    public function test_confirm_carries_onboarding_location_into_the_user(): void
+    {
+        [$token] = $this->beginRegistration([
+            'city' => 'Jeddah',
+            'district' => 'Al Hamra',
+            'lat' => '21.4858',
+            'lng' => '39.1925',
+        ]);
+        $code = $this->otpCodeFor('pending@example.com');
+
+        $this->postJson('/api/v1/auth/register/confirm', [
+            'registration_token' => $token,
+            'otp_code' => $code,
+        ])->assertCreated();
+
+        $user = User::where('email', 'pending@example.com')->firstOrFail();
+        $this->assertSame('Jeddah', $user->city);
+        $this->assertSame('Al Hamra', $user->district);
+    }
 }

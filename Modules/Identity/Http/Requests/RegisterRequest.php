@@ -25,6 +25,12 @@ class RegisterRequest extends FormRequest
             'locale' => ['nullable', 'string', 'in:ar,en'],
             'role' => ['required', 'string', Rule::in(['customer', 'driver', 'laundry'])],
             'otp_code' => ['nullable', 'string', 'digits:6'],
+            // Onboarding location — the app sends the pin the user dropped
+            // on the map; city/district come from reverse-geocoding it.
+            'city' => ['nullable', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
         ];
     }
 }
