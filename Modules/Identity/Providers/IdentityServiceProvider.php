@@ -35,6 +35,10 @@ class IdentityServiceProvider extends ServiceProvider
             return [
                 Limit::perMinutes(15, 3)
                     ->by($emailKey($request).'|'.$request->ip()),
+                // Per-email ceiling independent of IP — rotating IPs must not
+                // let an attacker keep invalidating a victim's OTP or flood
+                // their inbox (red-team L3).
+                Limit::perMinutes(15, 5)->by('email:'.$emailKey($request)),
                 Limit::perMinutes(15, 60)->by($request->ip()),
             ];
         });

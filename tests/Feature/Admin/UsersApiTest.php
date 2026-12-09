@@ -172,7 +172,7 @@ class UsersApiTest extends AdminTestCase
         $this->actingAs($manager)->postJson("/api/v1/admin/users/{$target->id}/send-password-reset", ['reason' => 'Lost access'])
             ->assertOk();
 
-        Mail::assertSent(OtpCodeMail::class, fn (OtpCodeMail $mail) => $mail->hasTo($target->email));
+        Mail::assertQueued(OtpCodeMail::class, fn (OtpCodeMail $mail) => $mail->hasTo($target->email));
         $this->assertDatabaseHas('otp_codes', ['email' => $target->email, 'purpose' => 'reset_password', 'consumed_at' => null]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.password_reset_sent', 'subject_id' => $target->id]);
     }

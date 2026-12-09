@@ -25,7 +25,7 @@ class AuthTest extends IdentityTestCase
         $otp = OtpCode::where('email', 'new@example.com')->first();
         $this->assertNotNull($otp);
         $this->assertNotSame('123456', $otp->code_hash);
-        Mail::assertSent(OtpCodeMail::class);
+        Mail::assertQueued(OtpCodeMail::class);
     }
 
     public function test_otp_send_is_rate_limited(): void
@@ -307,5 +307,27 @@ class AuthTest extends IdentityTestCase
             'platform' => 'ios',
             'device_id' => 'dev-123',
         ])->assertCreated();
+    }
+
+    public function test_otp_send_per_email_limit_survives_ip_rotation(): void
+    {
+        Mail::fake();
+
+        // Five sends to the same email from five different IPs stay under
+        // the per-(email+IP) limit but exhaust the per-email ceiling —
+        // rotating IPs must not bypass it (red-team L3).
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.$i])
+                ->postJson('/api/v1/auth/otp/send', [
+                    'email' => 'victim@example.com',
+                    'purpose' => 'register',
+                ])->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
+            ->postJson('/api/v1/auth/otp/send', [
+                'email' => 'victim@example.com',
+                'purpose' => 'register',
+            ])->assertStatus(429);
     }
 }

@@ -4,6 +4,7 @@ namespace Modules\Identity\Services;
 
 use App\Models\OtpCode;
 use App\Support\Settings;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,9 @@ class OtpService
             'ip' => $ip,
         ]);
 
-        Mail::to($email)->send(new OtpCodeMail($code, $purpose));
+        // queue() keeps response timing uniform — a synchronous send leaks
+        // whether the email exists via measurable latency (red-team L6).
+        Mail::to($email)->queue(new OtpCodeMail($code, $purpose));
     }
 
     /**
@@ -43,30 +46,34 @@ class OtpService
      */
     public function verify(string $email, string $purpose, string $code, bool $consume = true): OtpCode
     {
-        $otp = OtpCode::where('email', $email)->where('purpose', $purpose)
-            ->whereNull('consumed_at')
-            ->latest('id')->first();
+        // lockForUpdate inside a transaction: parallel guesses must not
+        // race past the attempts cap (red-team L5 TOCTOU).
+        return DB::transaction(function () use ($email, $purpose, $code, $consume): OtpCode {
+            $otp = OtpCode::where('email', $email)->where('purpose', $purpose)
+                ->whereNull('consumed_at')
+                ->latest('id')->lockForUpdate()->first();
 
-        $maxAttempts = Settings::int('otp.max_attempts', 5);
+            $maxAttempts = Settings::int('otp.max_attempts', 5);
 
-        if (! $otp || $otp->isExpired() || $otp->attempts >= $maxAttempts) {
-            throw ValidationException::withMessages([
-                'otp_code' => [__('auth.otp_invalid')],
-            ]);
-        }
+            if (! $otp || $otp->isExpired() || $otp->attempts >= $maxAttempts) {
+                throw ValidationException::withMessages([
+                    'otp_code' => [__('auth.otp_invalid')],
+                ]);
+            }
 
-        if (! Hash::check($code, $otp->code_hash)) {
-            $otp->increment('attempts');
+            if (! Hash::check($code, $otp->code_hash)) {
+                $otp->increment('attempts');
 
-            throw ValidationException::withMessages([
-                'otp_code' => [__('auth.otp_invalid')],
-            ]);
-        }
+                throw ValidationException::withMessages([
+                    'otp_code' => [__('auth.otp_invalid')],
+                ]);
+            }
 
-        if ($consume) {
-            $otp->forceFill(['consumed_at' => now()])->save();
-        }
+            if ($consume) {
+                $otp->forceFill(['consumed_at' => now()])->save();
+            }
 
-        return $otp;
+            return $otp;
+        });
     }
 }
