@@ -31,3 +31,4 @@
 - `agents/` — تعليمات/قواعد لوكلاء البرمجة (AGENT_*.md)
 - `requirements/` — وثائق المتطلبات والقرارات (Flutter requirements, backend remaining, manager decisions)
 - `tools/` — سكربتات مساعدة (load-test.php)
+- `performance-testing/` — مجموعة k6 لاختبارات الأداء والضغط + تقارير baseline
