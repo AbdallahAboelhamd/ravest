@@ -66,10 +66,14 @@ class AuthController extends Controller
             ]);
         }
 
-        $user = DB::transaction(function () use ($pending, $request) {
-            // OTP consume rolls back with the transaction if creation fails.
-            $this->otp->verify($pending->email, 'register', $request->validated('otp_code'));
+        // Verify BEFORE the transaction: a wrong guess must commit its
+        // attempt increment — inside the transaction the throw would roll
+        // it back and brute-force lockout would never engage. On success
+        // the OTP is consumed; if user creation then fails the user simply
+        // requests a fresh code.
+        $this->otp->verify($pending->email, 'register', $request->validated('otp_code'));
 
+        $user = DB::transaction(function () use ($pending) {
             if (User::where('email', $pending->email)->exists()) {
                 throw ValidationException::withMessages([
                     'email' => [__('validation.unique', ['attribute' => 'email'])],

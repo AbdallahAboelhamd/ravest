@@ -47,8 +47,11 @@ class OtpService
     public function verify(string $email, string $purpose, string $code, bool $consume = true): OtpCode
     {
         // lockForUpdate inside a transaction: parallel guesses must not
-        // race past the attempts cap (red-team L5 TOCTOU).
-        return DB::transaction(function () use ($email, $purpose, $code, $consume): OtpCode {
+        // race past the attempts cap (red-team L5 TOCTOU). The result is
+        // returned — not thrown — so a wrong guess COMMITS its attempt
+        // increment; throwing inside the transaction would roll it back
+        // and silently disable brute-force lockout.
+        $result = DB::transaction(function () use ($email, $purpose, $code, $consume): array {
             $otp = OtpCode::where('email', $email)->where('purpose', $purpose)
                 ->whereNull('consumed_at')
                 ->latest('id')->lockForUpdate()->first();
@@ -56,24 +59,28 @@ class OtpService
             $maxAttempts = Settings::int('otp.max_attempts', 5);
 
             if (! $otp || $otp->isExpired() || $otp->attempts >= $maxAttempts) {
-                throw ValidationException::withMessages([
-                    'otp_code' => [__('auth.otp_invalid')],
-                ]);
+                return ['valid' => false, 'otp' => null];
             }
 
             if (! Hash::check($code, $otp->code_hash)) {
                 $otp->increment('attempts');
 
-                throw ValidationException::withMessages([
-                    'otp_code' => [__('auth.otp_invalid')],
-                ]);
+                return ['valid' => false, 'otp' => $otp];
             }
 
             if ($consume) {
                 $otp->forceFill(['consumed_at' => now()])->save();
             }
 
-            return $otp;
+            return ['valid' => true, 'otp' => $otp];
         });
+
+        if (! $result['valid']) {
+            throw ValidationException::withMessages([
+                'otp_code' => [__('auth.otp_invalid')],
+            ]);
+        }
+
+        return $result['otp'];
     }
 }
