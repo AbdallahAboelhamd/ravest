@@ -35,20 +35,22 @@ class UsersApiTest extends AdminTestCase
             ->assertJsonPath('data.status', 'active');
     }
 
-    public function test_profile_update_requires_users_manage_and_is_audited(): void
+    public function test_admin_cannot_edit_user_profile_data(): void
     {
+        // Admins supervise — they never rewrite a user's profile fields.
+        // Users fix their own data via /auth/me; the routes are gone entirely.
         $target = $this->userWithRole(UserRole::Customer);
-
-        $customer = $this->userWithRole(UserRole::Customer);
-        $this->actingAs($customer)->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'New Name'])
-            ->assertForbidden();
-
         $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
-        $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'New Name'])
-            ->assertOk()
-            ->assertJsonPath('data.name', 'New Name');
 
-        $this->assertDatabaseHas('audit_logs', ['action' => 'user.updated', 'subject_id' => $target->id]);
+        // GET /admin/users/{id} still exists, so PATCH hits 405; the email
+        // route is gone entirely → 404. Either way the data cannot change.
+        $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'New Name'])
+            ->assertStatus(405);
+        $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}/email", [
+            'email' => 'new@example.com', 'reason' => 'test',
+        ])->assertNotFound();
+
+        $this->assertSame($target->name, $target->fresh()->name);
     }
 
     public function test_suspending_a_user_requires_users_suspend_and_is_audited(): void
@@ -175,33 +177,6 @@ class UsersApiTest extends AdminTestCase
         Mail::assertQueued(OtpCodeMail::class, fn (OtpCodeMail $mail) => $mail->hasTo($target->email));
         $this->assertDatabaseHas('otp_codes', ['email' => $target->email, 'purpose' => 'reset_password', 'consumed_at' => null]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.password_reset_sent', 'subject_id' => $target->id]);
-    }
-
-    public function test_change_email_updates_and_verifies_with_audit(): void
-    {
-        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
-        $target = $this->userWithRole(UserRole::Customer);
-        $target->update(['email_verified_at' => null]);
-
-        $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}/email", [
-            'email' => 'New@Example.com', 'reason' => 'User lost mailbox access',
-        ])->assertOk()->assertJsonPath('data.email', 'new@example.com');
-
-        $target->refresh();
-        $this->assertSame('new@example.com', $target->email);
-        $this->assertNotNull($target->email_verified_at);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'user.email_changed', 'subject_id' => $target->id]);
-    }
-
-    public function test_change_email_rejects_taken_address(): void
-    {
-        $manager = $this->userWithPermission(UserRole::Admin, 'users.manage');
-        $target = $this->userWithRole(UserRole::Customer);
-        $other = $this->userWithRole(UserRole::Customer);
-
-        $this->actingAs($manager)->patchJson("/api/v1/admin/users/{$target->id}/email", [
-            'email' => $other->email, 'reason' => 'test',
-        ])->assertUnprocessable();
     }
 
     public function test_admin_can_filter_users_by_city_and_district(): void

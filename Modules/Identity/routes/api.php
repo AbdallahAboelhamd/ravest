@@ -29,6 +29,10 @@ Route::prefix('auth')->group(function (): void {
         Route::get('me', [AuthController::class, 'me']);
         Route::patch('me', [AuthController::class, 'updateMe']);
         Route::post('email/verify', [AuthController::class, 'verifyEmail'])->name('auth.email.verify');
+        Route::post('email/change', [AuthController::class, 'requestEmailChange'])
+            ->middleware('throttle:otp-send')->name('auth.email.change');
+        Route::post('email/change/confirm', [AuthController::class, 'confirmEmailChange'])
+            ->middleware('throttle:60,1')->name('auth.email.change.confirm');
         Route::put('password', [AuthController::class, 'updatePassword'])->name('auth.password.update');
         Route::post('devices', [DeviceController::class, 'store'])
             ->middleware('throttle:60,1');

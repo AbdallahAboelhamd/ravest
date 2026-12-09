@@ -29,9 +29,11 @@ class AdminViewerTest extends AdminTestCase
         $viewer = $this->userWithRole(UserRole::AdminViewer);
         $target = User::factory()->create();
 
+        // Profile editing was removed entirely — PATCH on this URI is 405
+        // for everyone, viewers included.
         $this->actingAs($viewer)
             ->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'Hijacked'])
-            ->assertForbidden();
+            ->assertStatus(405);
         $this->actingAs($viewer)
             ->patchJson("/api/v1/admin/users/{$target->id}/status", ['status' => 'suspended'])
             ->assertForbidden();

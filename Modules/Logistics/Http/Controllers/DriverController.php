@@ -3,6 +3,7 @@
 namespace Modules\Logistics\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Audit;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Storage;
 use Modules\Logistics\Enums\DriverAssignmentStatus;
@@ -16,6 +17,7 @@ use Modules\Logistics\Http\Requests\DriverOnboardRequest;
 use Modules\Logistics\Http\Requests\DriverPickupHandoverRequest;
 use Modules\Logistics\Http\Requests\DriverPickupRequest;
 use Modules\Logistics\Http\Requests\UpdateDriverAvailabilityRequest;
+use Modules\Logistics\Http\Requests\UpdateDriverProfileRequest;
 use Modules\Logistics\Http\Resources\DriverAssignmentResource;
 use Modules\Logistics\Http\Resources\DriverJobOfferResource;
 use Modules\Logistics\Http\Resources\DriverLocationResource;
@@ -93,6 +95,23 @@ class DriverController extends Controller
             'status' => 'pending',
             'availability' => 'offline',
         ]);
+
+        return ['data' => [
+            'id' => $driver->id,
+            'status' => $driver->status->value,
+            'vehicle_type' => $driver->vehicle_type->value,
+            'plate_number' => $driver->plate_number,
+        ]];
+    }
+
+    public function updateProfile(UpdateDriverProfileRequest $request): array
+    {
+        $driver = Driver::query()->where('user_id', $request->user()->id)->firstOrFail();
+        $data = $request->safe()->only(['vehicle_type', 'plate_number']);
+        $old = $driver->only(array_keys($data));
+
+        $driver->update($data);
+        Audit::record('driver.profile_updated', $driver, $old, $driver->only(array_keys($data)));
 
         return ['data' => [
             'id' => $driver->id,

@@ -10,9 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Modules\Admin\Http\Requests\AdminReasonRequest;
-use Modules\Admin\Http\Requests\ChangeUserEmailRequest;
 use Modules\Admin\Http\Requests\ForceLogoutRequest;
-use Modules\Admin\Http\Requests\UpdateUserRequest;
 use Modules\Admin\Http\Requests\UpdateUserStatusRequest;
 use Modules\Admin\Http\Resources\AdminUserResource;
 use Modules\Catalog\Models\Laundry;
@@ -45,18 +43,6 @@ class UserAdminController extends Controller
 
     public function show(User $user): AdminUserResource
     {
-        return new AdminUserResource($user);
-    }
-
-    public function update(UpdateUserRequest $request, User $user): AdminUserResource
-    {
-        $old = $user->only(['name', 'phone', 'locale']);
-
-        $user->fill($request->validated());
-        $user->save();
-
-        Audit::record('user.updated', $user, $old, $user->only(['name', 'phone', 'locale']));
-
         return new AdminUserResource($user);
     }
 
@@ -133,25 +119,6 @@ class UserAdminController extends Controller
             ['reason' => $request->validated('reason')]);
 
         return response()->json(['data' => ['message' => 'Password reset code sent to the user\'s email.']]);
-    }
-
-    /**
-     * Change a user's email after manual identity verification. Marks the new
-     * address verified (admin attested identity) and audits old → new.
-     */
-    public function changeEmail(ChangeUserEmailRequest $request, User $user): AdminUserResource
-    {
-        $old = ['email' => $user->email];
-        $email = strtolower($request->validated('email'));
-
-        $user->email = $email;
-        $user->email_verified_at = now();
-        $user->save();
-
-        Audit::record('user.email_changed', $user, $old,
-            ['email' => $email, 'reason' => $request->validated('reason')]);
-
-        return new AdminUserResource($user);
     }
 
     /** Soft-delete — the user keeps history (ratings, complaints, ledgers). */

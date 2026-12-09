@@ -7,11 +7,14 @@ use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
+use Modules\Identity\Http\Requests\ChangeEmailRequest;
+use Modules\Identity\Http\Requests\ConfirmEmailChangeRequest;
 use Modules\Identity\Http\Requests\ConfirmRegistrationRequest;
 use Modules\Identity\Http\Requests\LoginRequest;
 use Modules\Identity\Http\Requests\RegisterRequest;
@@ -272,11 +275,46 @@ class AuthController extends Controller
     public function updateMe(UpdateProfileRequest $request): JsonResponse
     {
         $user = $request->user();
-        $old = $user->only(['name', 'phone', 'locale', 'avatar']);
+        $fields = ['name', 'phone', 'gender', 'locale', 'avatar', 'city', 'district', 'lat', 'lng'];
+        $old = $user->only($fields);
 
-        $user->update($request->validated());
+        $user->update($request->safe()->only($fields));
 
-        Audit::record('auth.profile_update', $user, $old, $user->only(array_keys($request->validated())));
+        Audit::record('auth.profile_update', $user, $old, $user->only(array_keys($request->safe()->only($fields))));
+
+        return response()->json(['data' => new UserResource($user->fresh())]);
+    }
+
+    /**
+     * Self-service email change: prove ownership of the NEW mailbox via OTP
+     * before the address moves. The pending address lives in cache for 10
+     * minutes; nothing changes until confirmEmailChange verifies the code.
+     */
+    public function requestEmailChange(ChangeEmailRequest $request): JsonResponse
+    {
+        $email = strtolower($request->validated('email'));
+
+        Cache::put("email_change_pending:{$request->user()->id}", $email, now()->addMinutes(10));
+        $this->otp->send($email, 'email_change', $request->ip());
+
+        return response()->json(['data' => ['message' => 'Verification code sent to the new email address.']]);
+    }
+
+    public function confirmEmailChange(ConfirmEmailChangeRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $pending = Cache::pull("email_change_pending:{$user->id}");
+
+        abort_unless(is_string($pending), 422, 'No pending email change — request a new code first.');
+
+        $this->otp->verify($pending, 'email_change', $request->validated('otp_code'));
+
+        $old = ['email' => $user->email];
+        $user->email = $pending;
+        $user->email_verified_at = now();
+        $user->save();
+
+        Audit::record('auth.email_changed', $user, $old, ['email' => $pending]);
 
         return response()->json(['data' => new UserResource($user->fresh())]);
     }

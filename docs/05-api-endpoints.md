@@ -95,8 +95,9 @@ GET    /laundry/payouts
 ## Admin Panel API
 
 ```
-# المستخدمون
-GET|POST|PATCH /admin/users               # كل الأنواع + roles
+# المستخدمون — عرض + إشراف فقط (التعديل على بياناتهم من المستخدم نفسه)
+GET    /admin/users                          # كل الأنواع + roles + فلاتر city/district
+GET    /admin/users/{id}
 POST   /admin/users/{id}/suspend|activate
 GET    /admin/drivers/pending             # طلبات تسجيل المندوبين
 POST   /admin/drivers/{id}/approve

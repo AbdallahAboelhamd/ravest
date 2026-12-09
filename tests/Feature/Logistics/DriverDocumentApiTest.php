@@ -119,6 +119,35 @@ class DriverDocumentApiTest extends OrderTestCase
         ]);
     }
 
+    public function test_driver_can_update_own_vehicle_profile(): void
+    {
+        $user = $this->userWithRole(UserRole::Driver);
+        $driver = Driver::factory()->create(['user_id' => $user->id, 'vehicle_type' => 'car', 'plate_number' => 'OLD-1']);
+
+        $this->actingAs($user)
+            ->patchJson('/api/v1/driver/profile', ['vehicle_type' => 'van', 'plate_number' => 'NEW-99'])
+            ->assertOk()
+            ->assertJsonPath('data.vehicle_type', 'van')
+            ->assertJsonPath('data.plate_number', 'NEW-99');
+
+        $this->assertDatabaseHas('drivers', ['id' => $driver->id, 'vehicle_type' => 'van', 'plate_number' => 'NEW-99']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'driver.profile_updated', 'subject_id' => $driver->id]);
+    }
+
+    public function test_driver_profile_update_is_role_scoped_and_validated(): void
+    {
+        $customer = $this->userWithRole(UserRole::Customer);
+        $this->actingAs($customer)
+            ->patchJson('/api/v1/driver/profile', ['vehicle_type' => 'car'])
+            ->assertForbidden();
+
+        $user = $this->userWithRole(UserRole::Driver);
+        Driver::factory()->create(['user_id' => $user->id]);
+        $this->actingAs($user)
+            ->patchJson('/api/v1/driver/profile', ['vehicle_type' => 'spaceship'])
+            ->assertUnprocessable();
+    }
+
     public function test_driver_onboard_is_idempotent_guarded_and_role_scoped(): void
     {
         $user = $this->userWithRole(UserRole::Driver);

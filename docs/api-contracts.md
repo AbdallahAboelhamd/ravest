@@ -18,6 +18,8 @@
 | POST | `/auth/password/reset` | — | تنفيذ الاستعادة |
 | POST | `/auth/logout` | ✅ | إبطال التوكن الحالي |
 | GET/PATCH | `/auth/me` | ✅ | الملف الشخصي |
+| POST | `/auth/email/change` | ✅ | طلب تغيير الإيميل — OTP يتبعت على **الجديد** (`email_change`) → audit عند التأكيد |
+| POST | `/auth/email/change/confirm` | ✅ | `{otp_code}` — يثبّت الإيميل الجديد + يعلّمه verified → audit |
 | POST/DELETE | `/auth/devices` | ✅ | تسجيل/حذف FCM token |
 | GET/POST | `/addresses` | ✅ | قائمة/إنشاء عناوين |
 | PATCH/DELETE | `/addresses/{address}` | ✅ | تعديل/حذف (مالك فقط) |
@@ -47,7 +49,7 @@ Rate limit: 3 محاولات / 15 دقيقة لكل email+IP.
 ### `POST /auth/password/reset` → `{ email, otp_code, password, password_confirmation }`
 
 ### `PATCH /auth/me`
-`{ name?, phone?, locale?, avatar? }` (some/nullable)
+`{ name?, phone?, gender?, locale?, avatar?, city?, district?, lat?, lng? }` (some/nullable) — المستخدم يصلّح بياناته بنفسه؛ **الأدمن ميقدرش يعدّل بيانات المستخدمين** (مفيش endpoint — الإشراف بس: suspend/status/delete/notes).
 
 ### `POST /auth/devices`
 `{ fcm_token, platform: android|ios, device_id? }` — upsert على `(user_id, device_id)`.
@@ -261,6 +263,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | POST | `/driver/assignments/{assignment}/pickup` | {pickup_code, cash_collected} — كود العميل + كاش مستلم |
 | POST | `/driver/assignments/{assignment}/handover` | تسليم الكاش للمغسلة |
 | POST | `/driver/assignments/{assignment}/deliver` | تأكيد التسليم |
+| PATCH | `/driver/profile` | تعديل `vehicle_type`/`plate_number` للملف الشخصي → audit |
 | POST | `/driver/onboard` | تسجيل سائق — `{vehicle_type (motorcycle\|car\|van), plate_number?}` → `drivers` بـ `status=pending` (مرة واحدة — 409) → الأدمن يعتمد عبر `/admin/drivers/{id}/status` |
 | GET | `/driver/documents` | مستندات السائق (paginated) |
 | POST | `/driver/documents` | رفع مستند — multipart: `type` (national_id\|license\|vehicle_registration\|insurance) + `file` (pdf/jpg/png ≤5MB) + `expires_at?` → `pending` |
@@ -279,9 +282,7 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 | Method | Endpoint | صلاحية | الوظيفة |
 |---|---|---|---|
 | GET | `/admin/users` (+`/{user}`) | `users.view` | قائمة/عرض المستخدمين — فلاتر `?status=` `?role=` `?q=` (لصفحة الحسابات الموقوفة) |
-| PATCH | `/admin/users/{user}` | `users.manage` | تعديل name/phone/locale → audit |
 | PATCH | `/admin/users/{user}/status` | `users.suspend` | `active\|suspended` + `{reason}` إلزامي عند التعليق → audit — **suspended بيمنع الـ API فوراً** (middleware على كل request، مش عند login بس) |
-| PATCH | `/admin/users/{user}/email` | `users.manage` | `{email, reason}` إلزامي — تغيير الإيميل بعد تحقق يدوي + تعليم new email كمُفعّل → audit |
 | POST | `/admin/users/{user}/otp-unlock` | `users.manage` | `{reason}` إلزامي — إلغاء كل أكواد OTP المعلقة للإيميل → audit |
 | POST | `/admin/users/{user}/send-password-reset` | `users.manage` | `{reason}` إلزامي — يبعت OTP `reset_password` لإيميل المستخدم (الأدمن مش بيشوف الباسورد) → audit |
 | POST | `/admin/users/{user}/force-logout` | `users.force_logout` | `{reason}` إلزامي — إلغاء كل الـ tokens + حذف الأجهزة (بيوقف الإشعارات كمان) → audit — admin فقط |

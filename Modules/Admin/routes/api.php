@@ -36,21 +36,16 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('admin/users/{user}', [UserAdminController::class, 'show'])->name('admin.users.show');
     });
     Route::middleware('can:users.manage')->group(function (): void {
-        Route::patch('admin/users/{user}', [UserAdminController::class, 'update'])->name('admin.users.update');
         Route::delete('admin/users/{user}', [UserAdminController::class, 'destroy'])->name('admin.users.destroy');
+        Route::post('admin/users/{user}/otp-unlock', [UserAdminController::class, 'unlockOtp'])
+            ->name('admin.users.otp-unlock');
+        Route::post('admin/users/{user}/send-password-reset', [UserAdminController::class, 'sendPasswordReset'])
+            ->name('admin.users.send-password-reset');
     });
     Route::middleware('can:users.suspend')->patch('admin/users/{user}/status', [UserAdminController::class, 'updateStatus'])
         ->name('admin.users.status');
     Route::middleware('can:users.force_logout')->post('admin/users/{user}/force-logout', [UserAdminController::class, 'forceLogout'])
         ->name('admin.users.force-logout');
-    Route::middleware('can:users.manage')->group(function (): void {
-        Route::post('admin/users/{user}/otp-unlock', [UserAdminController::class, 'unlockOtp'])
-            ->name('admin.users.otp-unlock');
-        Route::post('admin/users/{user}/send-password-reset', [UserAdminController::class, 'sendPasswordReset'])
-            ->name('admin.users.send-password-reset');
-        Route::patch('admin/users/{user}/email', [UserAdminController::class, 'changeEmail'])
-            ->name('admin.users.change-email');
-    });
 
     // Settings: view for admin staff, edit for super admin only
     // (platform.fee drives the online platform-fee part of the cash model).
