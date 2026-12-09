@@ -28,3 +28,6 @@
 
 - `source/` — الملفات الأصلية (التقرير الفني PDF)
 - `figma/` — مخرجات تحليل ملف Figma (نصوص الشاشات، الـ JSON الخام، سكربتات الاستخراج)
+- `agents/` — تعليمات/قواعد لوكلاء البرمجة (AGENT_*.md)
+- `requirements/` — وثائق المتطلبات والقرارات (Flutter requirements, backend remaining, manager decisions)
+- `tools/` — سكربتات مساعدة (load-test.php)
