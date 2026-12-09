@@ -281,7 +281,8 @@ Auth: POST /api/broadcasting/auth  (Sanctum Bearer token)
 
 | Method | Endpoint | صلاحية | الوظيفة |
 |---|---|---|---|
-| GET | `/admin/users` (+`/{user}`) | `users.view` | قائمة/عرض المستخدمين — فلاتر `?status=` `?role=` `?q=` (لصفحة الحسابات الموقوفة) |
+| GET | `/admin/users` (+`/{user}`) | `users.view` | قائمة/عرض المستخدمين — فلاتر `?status=` `?role=` `?q=` `?city=` `?district=` (لصفحة الحسابات الموقوفة) — التفاصيل تشمل avatar/gender/مدينة/إحداثيات |
+| GET | `/admin/users/{user}/addresses` | `users.view` | العناوين المحفوظة للعميل — **read-only** (التبويب "العناوين" في صفحة العميل) |
 | PATCH | `/admin/users/{user}/status` | `users.suspend` | `active\|suspended` + `{reason}` إلزامي عند التعليق → audit — **suspended بيمنع الـ API فوراً** (middleware على كل request، مش عند login بس) |
 | POST | `/admin/users/{user}/otp-unlock` | `users.manage` | `{reason}` إلزامي — إلغاء كل أكواد OTP المعلقة للإيميل → audit |
 | POST | `/admin/users/{user}/send-password-reset` | `users.manage` | `{reason}` إلزامي — يبعت OTP `reset_password` لإيميل المستخدم (الأدمن مش بيشوف الباسورد) → audit |

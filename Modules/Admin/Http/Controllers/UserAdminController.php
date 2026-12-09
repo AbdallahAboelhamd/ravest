@@ -14,6 +14,7 @@ use Modules\Admin\Http\Requests\ForceLogoutRequest;
 use Modules\Admin\Http\Requests\UpdateUserStatusRequest;
 use Modules\Admin\Http\Resources\AdminUserResource;
 use Modules\Catalog\Models\Laundry;
+use Modules\Identity\Http\Resources\AddressResource;
 use Modules\Identity\Services\OtpService;
 use Modules\Logistics\Models\Driver;
 use Modules\Logistics\Models\DriverAssignment;
@@ -44,6 +45,14 @@ class UserAdminController extends Controller
     public function show(User $user): AdminUserResource
     {
         return new AdminUserResource($user);
+    }
+
+    /** Read-only view of a customer's saved addresses for the admin profile tabs. */
+    public function addresses(User $user): AnonymousResourceCollection
+    {
+        return AddressResource::collection(
+            $user->addresses()->latest('id')->get()
+        );
     }
 
     public function updateStatus(UpdateUserStatusRequest $request, User $user): AdminUserResource

@@ -34,6 +34,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::middleware('can:users.view')->group(function (): void {
         Route::get('admin/users', [UserAdminController::class, 'index'])->name('admin.users.index');
         Route::get('admin/users/{user}', [UserAdminController::class, 'show'])->name('admin.users.show');
+        Route::get('admin/users/{user}/addresses', [UserAdminController::class, 'addresses'])->name('admin.users.addresses');
     });
     Route::middleware('can:users.manage')->group(function (): void {
         Route::delete('admin/users/{user}', [UserAdminController::class, 'destroy'])->name('admin.users.destroy');

@@ -179,6 +179,28 @@ class UsersApiTest extends AdminTestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.password_reset_sent', 'subject_id' => $target->id]);
     }
 
+    public function test_admin_can_view_a_users_saved_addresses_read_only(): void
+    {
+        $target = $this->userWithRole(UserRole::Customer);
+        $target->addresses()->create([
+            'label' => 'home', 'line1' => 'King Fahd Rd', 'city' => 'Riyadh',
+            'district' => 'Al Olaya', 'lat' => 24.7, 'lng' => 46.6, 'is_default' => true,
+        ]);
+        $viewer = $this->userWithPermission(UserRole::Admin, 'users.view');
+
+        $this->actingAs($viewer)
+            ->getJson("/api/v1/admin/users/{$target->id}/addresses")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.line1', 'King Fahd Rd')
+            ->assertJsonPath('data.0.city', 'Riyadh');
+
+        // Read-only: no write verbs exist on this resource for admins.
+        $this->actingAs($viewer)
+            ->postJson("/api/v1/admin/users/{$target->id}/addresses", ['line1' => 'x'])
+            ->assertStatus(405);
+    }
+
     public function test_admin_can_filter_users_by_city_and_district(): void
     {
         $viewer = $this->userWithPermission(UserRole::Admin, 'users.view');
