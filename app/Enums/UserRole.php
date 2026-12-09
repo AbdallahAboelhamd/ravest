@@ -9,4 +9,5 @@ enum UserRole: string
     case Laundry = 'laundry';
     case Admin = 'admin';
     case AdminStaff = 'admin_staff';
+    case AdminViewer = 'admin_viewer';
 }

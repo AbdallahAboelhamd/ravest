@@ -61,6 +61,25 @@ class RolesAndPermissionsSeeder extends Seeder
         'audit.view',
     ];
 
+    /**
+     * Read-only oversight role: see users, drivers, laundries, orders,
+     * payments and reports — but no manage/approve/edit permission at all.
+     */
+    private const VIEWER_PERMISSIONS = [
+        'orders.view',
+        'laundries.view',
+        'drivers.view',
+        'users.view',
+        'commissions.view',
+        'payouts.view',
+        'payments.view',
+        'complaints.view',
+        'settings.view',
+        'reports.view',
+        'audit.view',
+        'system.health',
+    ];
+
     public function run(): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -74,6 +93,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         $adminStaff = Role::findOrCreate(UserRole::AdminStaff->value, 'web');
         $adminStaff->syncPermissions(self::ADMIN_STAFF_PERMISSIONS);
+
+        $viewer = Role::findOrCreate(UserRole::AdminViewer->value, 'web');
+        $viewer->syncPermissions(self::VIEWER_PERMISSIONS);
 
         foreach ([UserRole::Customer, UserRole::Driver, UserRole::Laundry] as $role) {
             Role::findOrCreate($role->value, 'web');
