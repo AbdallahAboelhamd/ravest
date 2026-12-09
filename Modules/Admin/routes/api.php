@@ -19,10 +19,10 @@ use Modules\Admin\Http\Controllers\SystemHealthController;
 use Modules\Admin\Http\Controllers\UserAdminController;
 
 // Public content (no auth): FAQs, current policy versions, public config.
-Route::get('faqs', [ContentController::class, 'faqs'])->name('faqs.index');
-Route::get('policies', [ContentController::class, 'policies'])->name('policies.index');
-Route::get('policies/{slug}', [ContentController::class, 'policy'])->name('policies.show');
-Route::get('config', [SettingAdminController::class, 'publicConfig'])->name('config.public');
+Route::get('faqs', [ContentController::class, 'faqs'])->middleware('throttle:60,1')->name('faqs.index');
+Route::get('policies', [ContentController::class, 'policies'])->middleware('throttle:60,1')->name('policies.index');
+Route::get('policies/{slug}', [ContentController::class, 'policy'])->middleware('throttle:60,1')->name('policies.show');
+Route::get('config', [SettingAdminController::class, 'publicConfig'])->middleware('throttle:60,1')->name('config.public');
 
 // Signed-in customers accept the current version of a policy.
 Route::middleware('auth:sanctum')->post('policies/{slug}/accept', [ContentController::class, 'acceptPolicy'])

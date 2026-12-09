@@ -8,6 +8,7 @@ use App\Support\Settings;
 use App\Support\SettingsRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Cache;
 use Modules\Admin\Http\Requests\UpdateSettingRequest;
 use Modules\Admin\Http\Resources\SettingResource;
 
@@ -54,13 +55,18 @@ class SettingAdminController extends Controller
     /** Public config: is_public keys only — internals never leave the box. */
     public function publicConfig(): JsonResponse
     {
-        $publicKeys = SettingsRegistry::publicKeys();
+        // Public, read-heavy — cache briefly; setting edits may take up to
+        // the TTL to appear.
+        $values = Cache::remember('content.public-config', 300, function () {
+            $publicKeys = SettingsRegistry::publicKeys();
 
-        $values = Setting::query()
-            ->whereIn('key', $publicKeys)
-            ->where('is_public', true)
-            ->get()
-            ->mapWithKeys(fn (Setting $s) => [$s->key => $s->castValue()]);
+            return Setting::query()
+                ->whereIn('key', $publicKeys)
+                ->where('is_public', true)
+                ->get()
+                ->mapWithKeys(fn (Setting $s) => [$s->key => $s->castValue()])
+                ->all();
+        });
 
         return response()->json(['data' => $values]);
     }

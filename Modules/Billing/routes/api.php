@@ -5,5 +5,5 @@ use Modules\Billing\Http\Controllers\PaymentWebhookController;
 
 // Unauthenticated by design — gateway callbacks authenticate via signature.
 Route::post('/webhooks/payments/{gateway}', PaymentWebhookController::class)
-    ->middleware('throttle:120,1')
+    ->middleware('throttle:payment-webhook')
     ->name('webhooks.payments');

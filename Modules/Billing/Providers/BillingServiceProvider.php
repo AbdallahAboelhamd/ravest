@@ -5,7 +5,10 @@ namespace Modules\Billing\Providers;
 use App\Contracts\PaymentGateway;
 use App\Contracts\PaymentService;
 use App\Contracts\SettlementService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Modules\Billing\Console\PromotePendingWallets;
@@ -53,5 +56,11 @@ class BillingServiceProvider extends ServiceProvider
         // Matured payout holds become spendable. Hourly is plenty: the hold
         // is measured in hours (payout.hold_hours).
         Schedule::command('billing:promote-pending-wallets')->hourly();
+
+        // Dedicated webhook bucket — PSP retries must not share the guest
+        // throttle bucket, and signature failures still count.
+        RateLimiter::for('payment-webhook', function (Request $request): Limit {
+            return Limit::perMinute(120)->by($request->ip() ?? 'unknown');
+        });
     }
 }
